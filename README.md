@@ -4,9 +4,12 @@ This program shows which encyclopedia entries are still missing, and how to get 
 It also reads the current run from the memory of the game, and suggests what to pick.
 It only reads. It never changes the save file or the game.
 
+This is an unofficial fan tool. The developer and the publisher of BALL x PIT did not make or approve it. Use it at your own risk.
+
 ## Start
 
-You need Windows and Python 3.9 or later. There are no other dependencies.
+You need Windows, the Steam version of the game, and Python 3.9 or later. There are no other dependencies.
+The tracker was tested with Python 3.14 and game version 1.308.
 
 1. Double-click `start.bat`, or run `python tracker.py`.
 2. The tracker opens in your browser.
@@ -25,7 +28,6 @@ The repository does not contain icons, because they belong to the game. You can 
 Do this again after a game update that adds items. The tracker also works without icons.
 
 ## Options
-
 
 - `--save PATH` reads a specified save file. The default is the save slot with the newest change.
 - `--port N` uses a different port. The default is 8765.
@@ -80,3 +82,7 @@ A new Unity version can change the memory layout. Then only the Live run page st
   This guide is the model for the tracker and the source of the character requirements. No images or text from it are in this repository.
 - [Risen Ballbylon Encyclopedia help](https://steamcommunity.com/sharedfiles/filedetails?id=3839351735) is the source of the Lucky Coin requirement.
 - The recipes and names come from the data files of the installed game.
+
+## License
+
+The code has the [MIT license](LICENSE). The names and other content of the game belong to their owners.
