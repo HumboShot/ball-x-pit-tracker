@@ -1,96 +1,9 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BALL x PIT encyclopedia tracker</title>
-<style>
-:root { color-scheme: dark; --bg:#1f191a; --panel:#281818; --line:#573523; --text:#f0e4da; --dim:#b59c86; --accent:#b27535; --ready:#f5bd48; --done:#8cc079; scrollbar-color:#7b5127 #1f191a; }
-* { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
-main { max-width:1280px; margin:auto; padding:14px 16px 24px; }
-header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; justify-content:space-between; }
-h1 { font-size:22px; margin:0; } h2 { font-size:17px; margin:28px 0 10px; }
-.dim { color:var(--dim); } #error { color:#ff8d7a; }
-#bars { display:grid; grid-template-columns:repeat(6,1fr); gap:8px 18px; margin:10px 0 6px; }
-.bar div { height:6px; background:var(--line); border-radius:3px; margin-top:4px; overflow:hidden; }
-.bar i { display:block; height:100%; background:var(--accent); } .bar.full i { background:var(--done); }
-.bar span { float:right; font-variant-numeric:tabular-nums; }
-nav { position:sticky; top:0; background:var(--bg); padding:10px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-bottom:1px solid var(--line); z-index:1; }
-button, input[type=search], select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 12px; }
-button { cursor:pointer; } button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b0d06; font-weight:600; }
-:focus-visible { outline:2px solid var(--ready); outline-offset:1px; }
-#filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; flex:1 1 300px; } #filters[hidden] { display:none; }
-.best { background:var(--panel); box-shadow:-3px 0 0 var(--ready); padding-left:10px; }
-input[type=search] { flex:1 1 140px; min-width:0; }
-.row { display:grid; grid-template-columns:190px 1fr 210px; gap:4px 16px; padding:9px 0; border-bottom:1px solid var(--line); }
-.name { font-weight:600; } .state { text-align:right; }
-.name { display:flex; align-items:center; gap:10px; } .row { align-items:center; } h2 { display:flex; align-items:center; gap:10px; }
-.icon { width:36px; height:36px; object-fit:contain; flex:none; } .icon.small { width:22px; height:22px; vertical-align:-6px; margin-right:5px; } .icon.pixel { image-rendering:pixelated; }
-.ready { color:var(--ready); } .done { color:var(--done); } .locked { color:var(--dim); } .missed { color:#ef6a5b; }
-.or { color:var(--dim); padding:0 6px; }
-.live h2 { margin:16px 0 6px; } .live p { margin:8px 0; }
-.cells { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr)); gap:0 24px; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:6px; }
-.cell { display:flex; align-items:center; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); line-height:1.3; }
-.cell > div { flex:1; min-width:0; } .cell .icon { width:30px; height:30px; } .cell .icon.small { width:18px; height:18px; vertical-align:-4px; margin-right:4px; }
-.top { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; } .top b { font-weight:600; min-width:130px; } .side { margin-left:auto; text-align:right; } .sub { font-size:14px; }
-.tiles .cell { background:var(--panel); border:0; border-radius:6px; padding:5px 8px; } .tiles .top { flex-wrap:nowrap; } .tiles .top b { min-width:0; } .tiles .side { white-space:nowrap; } .cell.best { padding-left:10px; }
-.pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:0 24px; }
-@media (max-width:900px) { #bars { grid-template-columns:repeat(3,1fr); } }
-@media (max-width:700px) { #bars { grid-template-columns:1fr 1fr; } .row { grid-template-columns:1fr; } .state { text-align:left; } }
-
-/* The style of the game. It needs the frames and fonts that extract_icons.py copies. */
-@font-face { font-family:cloak; src:url(/icons/font-cloak.ttf); }
-@font-face { font-family:kingdom; src:url(/icons/font-kingdom.ttf); }
-.skin body { font:24px/1 cloak, serif; background:var(--bg) url(/icons/ui-background-pattern.png); }
-.skin h1, .skin h2 { font-family:kingdom, serif; font-weight:400; line-height:1; }
-.skin h1 { font-size:40px; } .skin h2 { font-size:30px; color:#e3b06a; } .skin .live h2 { margin:12px 0 2px; } .skin .live p { margin:4px 0; }
-.skin .top b { min-width:150px; } .skin .tiles .top b { min-width:0; } .skin .cell { line-height:1; padding:3px 0; }
-.skin .name, .skin .top b, .skin button[aria-pressed=true] { font-weight:400; }
-.skin .sub, .skin .sub * { font-size:24px; } .skin .sub { color:#d3bfa9; }
-.skin button, .skin nav, .skin #list, .skin .tiles .cell, .skin .best, .skin .bar div, .skin input, .skin select { image-rendering:pixelated; }
-.skin nav { background:var(--bg) url(/icons/ui-background-pattern.png); border:0; }
-.skin button { background:none; border:10px solid #7d5f3d; border-width:10px 12px; border-radius:0; border-image:url(/icons/ui-button-simple-default.png) 10 12 fill / 10px 12px; padding:0 4px; color:var(--text); }
-.skin button:hover { border-image-source:url(/icons/ui-button-simple-hover.png); }
-.skin button[aria-pressed=true] { background:none; border-image-source:url(/icons/ui-button-simple-hover.png); color:var(--ready); }
-.skin button:active { border-image-source:url(/icons/ui-button-simple-pressed.png); }
-.skin input[type=search], .skin select { background:#281818; border:7px solid #573523; border-radius:0; border-image:url(/icons/ui-checkbox-backing.png) 7 fill / 7px; padding:3px 6px; }
-.skin select { appearance:none; }
-.skin input[type=checkbox] { appearance:none; width:20px; height:20px; margin:0 4px 0 0; vertical-align:-4px; background:url(/icons/ui-checkbox-backing.png); }
-.skin input[type=checkbox]:checked { background:url(/icons/ui-checkbox-x.png) center no-repeat, url(/icons/ui-checkbox-backing.png); }
-.skin .bar div { height:14px; border-radius:0; background:none; border:solid #573523; border-width:4px 5px; border-image:url(/icons/ui-settings-slider-backing.png) 6 8 fill / 6px 8px; }
-.skin .bar i { background:linear-gradient(#d09048, #b27535 50%, #7e4d21); } .skin .bar.full i { background:linear-gradient(#a5d08f, #6f9f5c 50%, #476f3b); }
-.skin #list { border:26px solid #573523; border-image:url(/icons/ui-backing-panel.png) 31 fill / 31px; padding:0 2px; margin-top:4px; }
-.skin #list > h2:first-child { margin-top:4px; }
-.skin .tiles { grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); }
-.skin .tiles .cell, .skin .best { background:none; box-shadow:none; border:8px solid #7b5127; border-image:url(/icons/ui-button-grid-default.png) 12 fill / 12px; border-radius:0; padding:2px 4px; }
-.skin .best { border-image-source:url(/icons/ui-button-grid-highlighted.png); }
-@media (max-width:700px) { .skin .bar { font-size:20px; } .skin #list { border-width:18px 12px; border-image-width:31px; } }
-</style>
-</head>
-<body>
-<main>
-<header><h1>BALL x PIT encyclopedia</h1><span class="dim" id="status" role="status">Reading the save file…</span></header>
-<p id="error" role="alert"></p>
-<section id="bars"></section>
-<nav>
-  <button data-tab="live">Live run</button><button data-tab="runs">Next runs</button><button data-tab="ball">Balls</button><button data-tab="passive">Passives</button><button data-tab="enemies">Enemies</button>
-  <span id="filters"><input type="search" id="search" placeholder="Search name or ingredient" aria-label="Search">
-  <select id="set" aria-label="Content"><option value="all">Base + DLC</option><option value="dlc">DLC only</option><option value="base">Base only</option></select>
-  <label><input type="checkbox" id="missing" checked> Missing only</label></span>
-  <label><input type="checkbox" id="sound"> Sound <span class="ready" id="sound-help" hidden>(click the page to allow it)</span></label>
-</nav>
-<section id="list"></section>
-</main>
-<script src="/advice.js"></script>
-<script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const unique = list => [...new Set(list)];
-let data, progress, live = { status: 'closed' }, advisor, tab, lastText = '', lastLive = '';
+let data, itemsByKey, advisor, progress, live = { status: 'closed' }, analysis, tab, lastProgress = '', lastLive = '';
 
-const item = (kind, id) => data.items.find(i => i.kind === kind && i.id === id);
+const item = (kind, id) => itemsByKey.get(`${kind}-${id}`);
 const count = i => (live.counts || progress)[i.kind][i.id] || 0;
 const enemyCount = e => progress.enemies[`${e.level}:${e.id}`] || 0;
 const character = id => data.characters.find(c => c.id === id).name;
@@ -204,7 +117,7 @@ function liveView() {
   if (live.error) return `<p class="dim">Cannot read the game at the moment: ${esc(live.error)}. The page tries again automatically.</p>`;
   if (live.status === 'closed') return '<p class="dim">The game is not running. Start BALL x PIT to see suggestions here.</p>';
   if (live.status !== 'run') return '<p class="dim">The game is open, but no run is active. Start a run to see suggestions here.</p>';
-  const { held, targets, options, wanted } = advisor.analyse(live);
+  const { held, targets, options, wanted } = analysis;
   const fuser = live.screen === 'fuser';
   const near = targets.filter(t => t.slots === 'tight' || (t.slots === 'ok' && t.needs.length < 2));
   const blocked = targets.filter(t => t.slots === 'blocked' || t.slots === 'missed');
@@ -223,7 +136,7 @@ function bar(label, entries, done) {
 
 function render() {
   if (!data || !progress) return;
-  document.documentElement.classList.toggle('skin', data.hasSkin);
+  analysis = live.status === 'run' ? advisor.analyse(live) : null;
   tab ??= live.status === 'run' ? 'live' : 'runs';
   $('filters').hidden = tab === 'live';
   $('list').className = tab === 'live' ? 'live' : '';
@@ -242,13 +155,15 @@ async function refresh() {
   try {
     if (!data) {
       data = await (await fetch('/data')).json();
+      itemsByKey = new Map(data.items.map(i => [`${i.kind}-${i.id}`, i]));
+      document.documentElement.classList.toggle('skin', data.hasSkin);
       advisor = createAdvisor(data.items, i => !count(i), i => !blockers(i).length);
     }
     const response = await fetch('/progress'), text = await response.text(), value = JSON.parse(text);
     if (!response.ok) throw new Error(value.error);
     $('error').textContent = '';
     $('status').textContent = `${value.file}, saved ${new Date(value.savedAt * 1000).toLocaleString()}`;
-    if (text !== lastText) { lastText = text; progress = value; render(); }
+    if (text !== lastProgress) { lastProgress = text; progress = value; render(); }
   } catch (error) {
     $('error').textContent = `Cannot read the progress: ${error.message}. The page tries again every 5 seconds.`;
   }
@@ -298,8 +213,8 @@ function playChime() {
 // Plays one time for each set of choices that contains something important.
 function alertChoice() {
   if (!live.screen) lastAlert = '';
-  if (!live.screen || !advisor || !progress || !$('sound').checked || audio.state !== 'running') return;
-  const { options } = advisor.analyse(live);
+  if (!live.screen || !analysis || !$('sound').checked || audio.state !== 'running') return;
+  const { options } = analysis;
   const key = live.screen + options.map(o => o.item && `${o.item.kind}-${o.item.id}`).sort();
   if (key === lastAlert) return;
   lastAlert = key;
@@ -336,6 +251,3 @@ async function start() {
   };
 }
 start();
-</script>
-</body>
-</html>

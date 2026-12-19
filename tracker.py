@@ -5,6 +5,7 @@ import re
 import socket
 import threading
 import webbrowser
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from live_run import LiveRun
 
 HERE = Path(__file__).resolve().parent
 SAVE_DIR = Path.home() / "AppData/LocalLow/Kenny Sun/BALL x PIT"
+ICONS = HERE / "icons"
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".ttf": "font/ttf"}
 DATA = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
 
 
@@ -27,7 +30,8 @@ def rows(node):
     return node.get("$items", []) if node else []
 
 
-def read_progress(path):
+@lru_cache(maxsize=1)
+def read_progress(path, saved_at):
     save = odin_save.load(path)
     levels = rows(save["LvlData"])
     defeated = {}
@@ -38,7 +42,7 @@ def read_progress(path):
                 defeated[key] = defeated.get(key, 0) + enemy["NumDefeated"]
     return {
         "file": path.name,
-        "savedAt": path.stat().st_mtime,
+        "savedAt": saved_at,
         "ball": [entry["NumObtained"] for entry in rows(save["HeroStats"])],
         "passive": [entry["NumObtained"] for entry in rows(save["PassiveStats"])],
         "enemies": defeated,
@@ -50,35 +54,36 @@ def read_progress(path):
 def build_handler(save_path):
     live = LiveRun()
 
+    def progress():
+        path = save_path or find_save()
+        return read_progress(path, path.stat().st_mtime)
+
+    def data():
+        return {**DATA, "hasIcons": ICONS.is_dir(), "hasSkin": (ICONS / "font-cloak.ttf").is_file()}
+
+    routes = {"/live": live.read, "/progress": progress, "/data": data}
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path == "/":
-                self.reply(200, "text/html", (HERE / "index.html").read_bytes())
-            elif self.path == "/advice.js":
-                self.reply(200, "text/javascript", (HERE / "advice.js").read_bytes())
-            elif self.path == "/live":
+            if self.path in routes:
                 try:
-                    self.reply_json(200, live.read())
+                    status, value = 200, routes[self.path]()
                 except Exception as error:
-                    self.reply_json(500, {"error": f"{type(error).__name__}: {error}"})
-            elif self.path == "/data":
-                self.reply_json(200, {**DATA, "hasIcons": (HERE / "icons").is_dir(), "hasSkin": (HERE / "icons/font-cloak.ttf").is_file()})
-            elif re.fullmatch(r"/icons/[a-z0-9-]+\.(png|ttf)", self.path) and (HERE / self.path[1:]).is_file():
-                self.reply(200, "image/png" if self.path.endswith("png") else "font/ttf", (HERE / self.path[1:]).read_bytes(), "max-age=3600")
-            elif self.path == "/progress":
-                try:
-                    self.reply_json(200, read_progress(save_path or find_save()))
-                except Exception as error:
-                    self.reply_json(500, {"error": f"{type(error).__name__}: {error}"})
+                    status, value = 500, {"error": f"{type(error).__name__}: {error}"}
+                self.reply(status, "application/json", json.dumps(value).encode())
+            elif file := self.find_file():
+                self.reply(200, TYPES[file.suffix], file.read_bytes(), "max-age=3600" if file.parent == ICONS else "no-store")
             else:
                 self.reply(404, "text/plain", b"Not found")
 
-        def reply_json(self, status, value):
-            self.reply(status, "application/json", json.dumps(value).encode())
+        def find_file(self):
+            match = re.fullmatch(r"/(icons/)?([a-z0-9-]+\.(?:html|css|js|png|ttf))", "/index.html" if self.path == "/" else self.path)
+            file = match and (ICONS if match[1] else HERE / "web") / match[2]
+            return file if file and file.is_file() else None
 
         def reply(self, status, content_type, body, cache="no-store"):
             self.send_response(status)
-            self.send_header("Content-Type", content_type if content_type.startswith(("image/", "font/")) else f"{content_type}; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", cache)
             self.end_headers()
@@ -113,7 +118,7 @@ def main():
         parser.exit(1, f"Port {args.port} is in use. Close the other tracker, or use --port.\n")
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Tracker is running at {url} (press Ctrl+C to stop)")
-    if not (HERE / "icons/font-cloak.ttf").is_file():
+    if not (ICONS / "font-cloak.ttf").is_file():
         print("To show the icons and the style of the game, run: python -m pip install UnityPy fonttools, then python extract_icons.py")
     if not args.no_browser:
         webbrowser.open(url)

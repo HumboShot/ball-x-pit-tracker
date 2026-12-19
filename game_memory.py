@@ -12,6 +12,7 @@ MEM_COMMIT = 0x1000
 MEM_PRIVATE = 0x20000
 PAGE_READWRITE = 0x04
 PAGE_UNREADABLE = 0x101  # PAGE_NOACCESS | PAGE_GUARD
+STILL_ACTIVE = 259
 CHUNK = 16 * 1024 * 1024
 
 # Offsets inside Il2CppClass and FieldInfo for metadata version 31.
@@ -39,6 +40,7 @@ kernel32.OpenProcess.restype = wintypes.HANDLE
 kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.Process32First.argtypes = kernel32.Process32Next.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
 kernel32.VirtualQueryEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
 kernel32.VirtualQueryEx.restype = ctypes.c_size_t
 kernel32.ReadProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p]
@@ -60,7 +62,6 @@ def find_process(name):
 
 class Game:
     def __init__(self, pid, class_names):
-        self.pid = pid
         self.handle = kernel32.OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, False, pid)
         if not self.handle:
             raise OSError("Windows did not allow read access to the game")
@@ -74,6 +75,10 @@ class Game:
 
     def close(self):
         kernel32.CloseHandle(self.handle)
+
+    def is_running(self):
+        code = wintypes.DWORD()
+        return bool(kernel32.GetExitCodeProcess(self.handle, ctypes.byref(code))) and code.value == STILL_ACTIVE
 
     def read(self, address, size):
         buffer = ctypes.create_string_buffer(size)

@@ -87,14 +87,14 @@ A choice shows a warning when it takes a slot that a missing entry needs.
 - `live_run.py` reads the current run.
 - `extract_icons.py` copies the icons, frames, and fonts from the installed game to the `icons` folder.
 - `tracker.py` is the local web server.
-- `index.html` is the page.
-- `advice.js` ranks the choices.
+- `web/` contains the page: `index.html`, `style.css`, `app.js` for the pages, and `advice.js` for the ranking.
 
 A game update can add items. `data.json` then needs an update too.
 A new Unity version can change the memory layout. Then only the Live run page stops working.
 
 ## Credits
 
+- The code was written with Claude Opus 5.5, an AI model from Anthropic, in Claude Code.
 - [Ultimate Guide of Evolutions](https://steamcommunity.com/sharedfiles/filedetails/?id=3749789365) by Slyfield.
   This guide is the model for the tracker and the source of the character requirements. No images or text from it are in this repository.
 - [Risen Ballbylon Encyclopedia help](https://steamcommunity.com/sharedfiles/filedetails?id=3839351735) is the source of the Lucky Coin requirement.

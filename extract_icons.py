@@ -19,7 +19,7 @@ ASSETS = ["globalgamemanagers.assets", "resources.assets", "sharedassets1.assets
 NAME_AT = 28  # every MonoBehaviour starts with 28 bytes of header, then its name
 FRAMES = [
     "background_pattern", "backing_panel", "button_grid_default", "button_grid_highlighted", "button_simple_default",
-    "button_simple_hover", "button_simple_pressed", "checkbox_backing", "checkbox_x", "settings_fill", "settings_slider_backing",
+    "button_simple_hover", "button_simple_pressed", "checkbox_backing", "checkbox_x", "settings_slider_backing",
 ]
 FONTS = {"cloak": (16, 12), "kingdom": (20, 16)}  # name: (size in pixels, ascent in pixels)
 PIXEL = 64  # font units for one pixel
@@ -180,13 +180,13 @@ def main():
 
     fonts, atlases = {}, {}
     for obj in env.objects:
-        if obj.type.name == "Sprite" and obj.peek_name() in FRAMES:
-            sprite = obj.read()
-            red, _, blue, _ = ImageStat.Stat(sprite.image.convert("RGBA")).mean
+        if obj.type.name == "Sprite" and (name := obj.peek_name()) in FRAMES:
+            image = obj.read().image
+            red, _, blue, _ = ImageStat.Stat(image.convert("RGBA")).mean
             if red > blue:  # some frames also have a blue version with the same name
-                sprite.image.save(out / f"ui-{sprite.m_Name.replace('_', '-')}.png")
-        elif obj.type.name == "Texture2D" and obj.peek_name() in [f"{name} Atlas" for name in FONTS]:
-            atlases[obj.peek_name().split()[0]] = obj.read().image
+                image.save(out / f"ui-{name.replace('_', '-')}.png")
+        elif obj.type.name == "Texture2D" and (name := obj.peek_name().removesuffix(" Atlas")) in FONTS:
+            atlases[name] = obj.read().image
         if obj.type.name != "MonoBehaviour":
             continue
         raw = obj.get_raw_data()
@@ -194,7 +194,7 @@ def main():
         kind = script.read().m_ClassName if script else None
         if kind == "TMP_FontAsset":
             fonts[raw[NAME_AT + 4:NAME_AT + 4 + int32(raw, NAME_AT)].decode()] = raw
-        if kind in ("HeroInfo", "PassiveInfo"):
+        elif kind in ("HeroInfo", "PassiveInfo"):
             item_id, offset = item_icon(raw)
             save(f"{'ball' if kind == 'HeroInfo' else 'passive'}-{item_id}", obj, raw, offset)
         elif kind == "CharInfo":

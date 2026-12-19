@@ -18,7 +18,7 @@ class LiveRun:
     def __init__(self):
         self.lock = threading.Lock()
         self.game = None
-        self.scanned_at = 0
+        self.scanned_at = -RESCAN_SECONDS
 
     def read(self):
         with self.lock:
@@ -29,20 +29,17 @@ class LiveRun:
                 return {"status": "busy", "error": f"{type(error).__name__}: {error}"}
 
     def connect(self):
-        pid = game_memory.find_process("Balls.exe")
-        if self.game and (self.game.pid != pid or self.needs_scan()):
+        can_scan = time.monotonic() - self.scanned_at >= RESCAN_SECONDS
+        if self.game and (not self.game.is_running() or (can_scan and len(self.game.classes) < len(CLASSES))):
             self.game.close()
             self.game = None
-        if pid and not self.game:
+        if not self.game and can_scan and (pid := game_memory.find_process("Balls.exe")):
             self.scanned_at = time.monotonic()
             try:
                 self.game = game_memory.Game(pid, CLASSES)
             except LookupError:
-                return False
+                return False  # the game still starts
         return bool(self.game)
-
-    def needs_scan(self):
-        return len(self.game.classes) < len(CLASSES) and time.monotonic() - self.scanned_at > RESCAN_SECONDS
 
     def read_run(self):
         game = self.game
@@ -56,7 +53,8 @@ class LiveRun:
         manager = game.static_ref("GameMgr", "I")
         run = game.static_ref("BattleSaveData", "I")
         # Unity clears m_CachedPtr when it destroys an object, so this is 0 after a run ends.
-        if not manager or not run or not game.static_ref("BuildingMgr", "I") or not game.ref(manager, "m_CachedPtr") or not game.ref(run, "CurChar"):
+        buildings = game.static_ref("BuildingMgr", "I")
+        if not (manager and run and buildings and game.ref(manager, "m_CachedPtr") and game.ref(run, "CurChar")):
             return result
 
         result.update(
@@ -65,7 +63,7 @@ class LiveRun:
             characters=self.characters(run),
             balls=[self.held(entry) for entry in game.array(game.ref(run, "Heroes")) if entry],
             passives=[self.held(entry) for entry in game.array(game.ref(run, "Passives")) if entry],
-            slots=self.slots(run),
+            slots=self.slots(run, buildings),
             screen=None,
         )
         ui = game.static_ref("LevelUpUI", "I")
@@ -89,10 +87,9 @@ class LiveRun:
             ids += [self.number(info, "Type") for info in game.array(game.ref(manager, "ComboChars")) if info]
         return list(dict.fromkeys(ids))
 
-    def slots(self, run):
+    def slots(self, run, buildings):
         """Same rules as StatUtl.GetMaxHeroes and StatUtl.GetMaxPassives in the game."""
         game = self.game
-        buildings = game.static_ref("BuildingMgr", "I")
         balls, passives = self.number(buildings, "NumBallSlots"), self.number(buildings, "NumPassiveSlots")
         props = game.array(game.ref(game.ref(run, "CurChar"), "_hasProp"), "?")
         if props[DOUBLE_BALLS]:
