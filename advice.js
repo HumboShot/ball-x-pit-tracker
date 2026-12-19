@@ -25,9 +25,8 @@ function createAdvisor(items, isMissing, isUnlocked) {
       let used = 0, peak = 0;
       for (const part of parts) { peak = Math.max(peak, used + part.peak); used += part.net; }
       const needs = parts.flatMap(part => part.needs);
-      if (!best || needs.length < best.needs.length || (needs.length === best.needs.length && peak < best.peak)) {
-        best = { needs, peak, net: used - recipe.length + 1, rest };
-      }
+      const option = { needs, peak, net: used - recipe.length + 1, rest, locked: needs.filter(n => !isUnlocked(n)).length };
+      if (!best || (option.locked - best.locked || needs.length - best.needs.length || peak - best.peak) < 0) best = option;
     }
     return best;
   }
@@ -43,11 +42,12 @@ function createAdvisor(items, isMissing, isUnlocked) {
     const held = [...live.balls.map(b => ({ ...b, kind: 'ball' })), ...live.passives.map(p => ({ ...p, kind: 'passive' }))]
       .map(h => ({ ...h, item: get(h.kind, h.id) })).filter(h => h.item);
     const pool = held.filter(h => !h.fused).map(h => h.item);
-    const targets = items.filter(i => isMissing(i) && (passives || i.kind === 'ball'))
+    const goals = items.filter(i => isMissing(i) && (passives || i.kind === 'ball'))
       .map(item => ({ item, ...planFor(item, pool) }))
-      .filter(t => (t.needs.length < leaves(t.item) || !t.item.recipes.length) && t.needs.every(obtainable))
+      .filter(t => t.needs.every(obtainable))
       .map(t => ({ ...t, ...slotState(t) }))
       .sort((a, b) => a.needs.length - b.needs.length || !a.item.recipes.length - !b.item.recipes.length);
+    const targets = goals.filter(t => t.needs.length < leaves(t.item) || !t.item.recipes.length);
 
     const uses = (target, part) => needsFor(target.item, without(pool, part)).length > target.needs.length;
     const isReady = t => t.item.recipes.some(recipe => {
@@ -60,9 +60,24 @@ function createAdvisor(items, isMissing, isUnlocked) {
 
     return {
       held: held.map(h => ({ ...h, keepFor: h.fused ? [] : targets.filter(t => t.slots !== 'missed' && uses(t, h.item)).map(t => t.item) })),
+      wanted: wanted(),
       targets: targets.map(t => ({ ...t, ready: isReady(t) })),
       options: rank((live.options || []).map(o => live.screen === 'fuser' ? evolution(o) : choice(o))),
     };
+
+    // The basic items to look for. An item is worth more when it helps more entries, and when those entries need less.
+    function wanted() {
+      const found = new Map();
+      for (const goal of goals.filter(g => g.slots === 'ok' || g.slots === 'tight')) {
+        for (const item of new Set(goal.needs)) {
+          if (!found.has(item)) found.set(item, { item, score: 0, goals: [] });
+          const entry = found.get(item);
+          entry.score += 1 / goal.needs.length;
+          entry.goals.push(goal);
+        }
+      }
+      return [...found.values()].sort((a, b) => b.score - a.score);
+    }
 
     // ok: enough slots. tight: one more unrelated item blocks it.
     // blocked: too few slots. missed: too few slots, and nothing that you hold can free one.

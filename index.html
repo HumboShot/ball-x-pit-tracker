@@ -8,11 +8,11 @@
 :root { color-scheme: dark; --bg:#17110f; --panel:#231a17; --line:#42302a; --text:#f0e4da; --dim:#b39c8f; --accent:#f0743e; --ready:#f2c14e; --done:#7cc08a; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
-main { max-width:1080px; margin:auto; padding:24px 16px 60px; }
+main { max-width:1280px; margin:auto; padding:14px 16px 24px; }
 header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; justify-content:space-between; }
 h1 { font-size:22px; margin:0; } h2 { font-size:17px; margin:28px 0 10px; }
 .dim { color:var(--dim); } #error { color:#ff8d7a; }
-#bars { display:grid; grid-template-columns:repeat(3,1fr); gap:12px 20px; margin:20px 0; }
+#bars { display:grid; grid-template-columns:repeat(6,1fr); gap:8px 18px; margin:10px 0 6px; }
 .bar div { height:6px; background:var(--line); border-radius:3px; margin-top:4px; overflow:hidden; }
 .bar i { display:block; height:100%; background:var(--accent); } .bar.full i { background:var(--done); }
 .bar span { float:right; font-variant-numeric:tabular-nums; }
@@ -29,6 +29,15 @@ input[type=search] { flex:1 1 140px; min-width:0; }
 .icon { width:36px; height:36px; object-fit:contain; flex:none; } .icon.small { width:22px; height:22px; vertical-align:-6px; margin-right:5px; } .icon.pixel { image-rendering:pixelated; }
 .ready { color:var(--ready); } .done { color:var(--done); } .locked { color:var(--dim); } .missed { color:#ef6a5b; }
 .or { color:var(--dim); padding:0 6px; }
+.live h2 { margin:16px 0 6px; } .live p { margin:8px 0; }
+.cells { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr)); gap:0 24px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:6px; }
+.cell { display:flex; align-items:center; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); line-height:1.3; }
+.cell > div { flex:1; min-width:0; } .cell .icon { width:30px; height:30px; } .cell .icon.small { width:18px; height:18px; vertical-align:-4px; margin-right:4px; }
+.top { display:flex; justify-content:space-between; gap:12px; } .top b { font-weight:600; } .top span { text-align:right; } .sub { font-size:13px; }
+.tiles .cell { background:var(--panel); border:0; border-radius:6px; padding:5px 8px; } .tiles .top > span { white-space:nowrap; } .cell.best { padding-left:10px; }
+.pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:0 24px; }
+@media (max-width:900px) { #bars { grid-template-columns:repeat(3,1fr); } }
 @media (max-width:700px) { #bars { grid-template-columns:1fr 1fr; } .row { grid-template-columns:1fr; } .state { text-align:left; } }
 </style>
 </head>
@@ -123,46 +132,58 @@ function runList() {
     + byCharacter.map(x => `<h2>${icon(`character-${x.c.id}`)}${esc(x.c.name)}${x.open ? '' : ' <span class="dim">(not unlocked)</span>'}</h2>${x.items.map(row).join('')}`).join('');
 }
 
-const liveRow = (item, text, side = '', best = false) => `<div class="row ${best ? 'best' : ''}"><div class="name">${item ? itemIcon(item) + esc(item.name) : 'Other upgrade'}</div><div>${text}</div><div class="state">${side}</div></div>`;
 const nameList = list => withIcons(list).join(', ');
+const cell = (item, side, text, best = false) => `<div class="cell ${best ? 'best' : ''}">${item ? itemIcon(item) : ''}<div><div class="top"><b>${item ? esc(item.name) : 'Other upgrade'}</b><span>${side}</span></div>${text ? `<div class="sub">${text}</div>` : ''}</div></div>`;
+const shortList = (list, limit) => nameList(list.slice(0, limit)) + (list.length > limit ? ` and ${list.length - limit} more` : '');
+const more = (list, limit) => list.length > limit ? `<p class="dim">And ${list.length - limit} more</p>` : '';
 
 function optionList(options, fuser) {
   if (!options.length) return `<p class="dim">${fuser ? 'No evolution is available.' : 'The game shows no choices.'}</p>`;
   const help = options.some(o => o.best) ? '' : '<p class="dim">None of these help the encyclopedia. Pick what makes the run stronger.</p>';
-  return help + options.map(o => liveRow(o.item, esc(o.reasons.join('. ')) || '<span class="dim">No effect on the encyclopedia</span>', o.best ? '<span class="ready">Best for the encyclopedia</span>' : '', o.best)).join('');
+  return `${help}<div class="cells">${options.map(o => cell(o.item, o.best ? '<span class="ready">Best</span>' : '', esc(o.reasons.join('. ')) || '<span class="dim">No effect on the encyclopedia</span>', o.best)).join('')}</div>`;
 }
 
-function slotText(kind, used) {
-  const free = live.slots[kind] - used;
-  return `${kind === 'ball' ? 'Balls' : 'Passives'} <span class="${free > 1 ? '' : 'ready'}">${used} / ${live.slots[kind]}</span>`;
+function heldList(kind, held) {
+  const limit = live.slots[kind], list = held.filter(h => h.kind === kind);
+  if (!limit) return '';
+  const tiles = list.map(h => cell(h.item, `<span class="dim">Lvl ${h.level + 1}</span>`, h.fused ? '<span class="dim">Fused, not an ingredient</span>' : h.keepFor.length ? `<span class="ready">Keep for</span> ${shortList(h.keepFor, 2)}` : '')).join('');
+  return `<h2>${kind === 'ball' ? 'Balls' : 'Passives'} <span class="${limit - list.length > 1 ? 'dim' : 'ready'}">${list.length} / ${limit}</span></h2><div class="tiles">${tiles}</div>`;
 }
 
-function targetRow(t) {
+function targetCell(t) {
   const kind = t.item.kind === 'ball' ? 'balls' : 'passives', count = t.peak === 1 ? '1 slot' : `${t.peak} slots`;
-  const text = t.item.recipes.length ? recipeText(t.item) : 'Level-up choice';
-  const needs = t.item.recipes.length && t.needs.length ? `<span class="locked">Needs ${nameList(t.needs)}</span>` : '';
+  const text = !t.item.recipes.length ? 'Level-up choice' : t.needs.length ? `Needs ${nameList(t.needs)}` : recipeText(t.item);
   const side = {
-    ok: t.ready ? '<span class="ready">Ready to evolve</span>' : t.needs.length ? needs || '<span class="locked">Take it when offered</span>' : '<span class="done">Level up the ingredients</span>',
-    tight: `<span class="ready">Keep ${count} free</span><br>${needs}`,
-    blocked: `${t.canFree ? `<span class="ready">First ${t.item.kind === 'ball' ? 'fuse or evolve' : 'evolve'} other ${kind}</span>` : `<span class="ready">Needs ${count}</span>`}<br>${needs}`,
-    missed: `<span class="missed">Missed in this run</span><br>${needs}`,
+    ok: t.ready ? '<span class="ready">Ready to evolve</span>' : t.needs.length ? '' : '<span class="done">Level up the ingredients</span>',
+    tight: `<span class="ready">Keep ${count} free</span>`,
+    blocked: `<span class="ready">${t.canFree ? `First ${t.item.kind === 'ball' ? 'fuse or evolve' : 'evolve'} other ${kind}` : `Needs ${count}`}</span>`,
+    missed: '<span class="missed">Missed in this run</span>',
   }[t.slots];
-  return liveRow(t.item, text, side);
+  return cell(t.item, side, text);
+}
+
+const targetList = (title, list) => list.length ? `<div><h2>${title}</h2>${list.slice(0, 8).map(targetCell).join('')}${more(list, 8)}</div>` : '';
+
+function wantedCell({ item, goals }) {
+  const self = goals.some(g => g.item === item), others = goals.filter(g => g.item !== item);
+  const last = others.some(g => g.needs.length === 1);
+  const text = others.length ? `For ${shortList(others.map(g => g.item), 4)}` : '';
+  return cell(item, self ? '<span class="ready">New entry</span>' : last ? '<span class="ready">Last ingredient</span>' : '', text || 'Level-up choice');
 }
 
 function liveView() {
   if (live.error) return `<p class="dim">Cannot read the game at the moment: ${esc(live.error)}. The page tries again automatically.</p>`;
   if (live.status === 'closed') return '<p class="dim">The game is not running. Start BALL x PIT to see suggestions here.</p>';
   if (live.status !== 'run') return '<p class="dim">The game is open, but no run is active. Start a run to see suggestions here.</p>';
-  const { held, targets, options } = advisor.analyse(live);
+  const { held, targets, options, wanted } = advisor.analyse(live);
   const fuser = live.screen === 'fuser';
-  const near = targets.filter(t => t.slots === 'tight' || (t.slots === 'ok' && t.needs.length < 2)).slice(0, 15);
-  const blocked = targets.filter(t => t.slots === 'blocked' || t.slots === 'missed').slice(0, 15);
-  return `<p class="dim">${esc(data.levels[live.level].name)}, ${live.characters.map(id => icon(`character-${id}`, true) + esc(character(id))).join(' and ')}</p><p>${slotText('ball', live.balls.length)}${live.slots.passive ? ` &nbsp; ${slotText('passive', live.passives.length)}` : ''}</p>`
+  const near = targets.filter(t => t.slots === 'tight' || (t.slots === 'ok' && t.needs.length < 2));
+  const blocked = targets.filter(t => t.slots === 'blocked' || t.slots === 'missed');
+  return `<p class="dim">${esc(data.levels[live.level].name)}, ${live.characters.map(id => icon(`character-${id}`, true) + esc(character(id))).join(' and ')}</p>`
     + (live.screen ? `<h2>${fuser ? 'Evolutions on screen' : 'Choices on screen'}</h2>${optionList(options, fuser)}` : '')
-    + `<h2>What you hold</h2>${held.map(h => liveRow(h.item, h.fused ? '<span class="dim">Fused, so not counted as an ingredient</span>' : h.keepFor.length ? `Keep for ${nameList(h.keepFor)}` : '<span class="dim">Free to use</span>', `<span class="dim">Level ${h.level + 1}</span>`)).join('') || '<p class="dim">Nothing yet.</p>'}`
-    + `<h2>Missing entries in reach</h2>${near.map(targetRow).join('') || '<p class="dim">No missing entry is one ingredient away.</p>'}`
-    + (blocked.length ? `<h2>Blocked by full slots</h2>${blocked.map(targetRow).join('')}` : '');
+    + `<h2>Items to look for</h2>${wanted.length ? `<div class="cells">${wanted.slice(0, 8).map(wantedCell).join('')}</div>` : '<p class="dim">No new entry is possible with these characters, your free slots, and what you unlocked.</p>'}`
+    + `<div class="pair">${targetList('Missing entries in reach', near)}${targetList('Blocked by full slots', blocked)}</div>`
+    + heldList('ball', held) + heldList('passive', held);
 }
 
 function bar(label, entries, done) {
@@ -175,6 +196,7 @@ function render() {
   if (!data || !progress) return;
   tab ??= live.status === 'run' ? 'live' : 'runs';
   $('filters').hidden = tab === 'live';
+  $('list').className = tab === 'live' ? 'live' : '';
   const isDlc = e => e.dlc ?? data.levels[e.level].dlc;
   $('bars').innerHTML = [true, false].map(dlc => {
     const name = dlc ? 'DLC' : 'Base', pick = list => list.filter(e => isDlc(e) === dlc);
@@ -202,19 +224,31 @@ async function refresh() {
   }
 }
 
+// Opens "Next runs" when a run ends, and goes back when the next run starts.
+// It moves the player only from the live page, and not back after they choose a page.
+let wasRun = false, returnToLive = false;
+function followRun() {
+  if (live.status === 'busy') return;
+  const isRun = live.status === 'run';
+  if (wasRun && !isRun && tab === 'live') { tab = 'runs'; returnToLive = true; scrollTo(0, 0); }
+  if (isRun && returnToLive) { tab = 'live'; returnToLive = false; scrollTo(0, 0); }
+  wasRun = isRun;
+}
+
 async function refreshLive() {
   try {
     const text = await (await fetch('/live')).text();
     if (text === lastLive) return;
     lastLive = text;
     live = { counts: live.counts, ...JSON.parse(text) };
+    followRun();
     render();
   } catch {
     // refresh() shows the message when the tracker does not answer.
   }
 }
 
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; returnToLive = false; render(); });
 $('search').oninput = $('set').onchange = $('missing').onchange = render;
 
 const audio = new AudioContext();

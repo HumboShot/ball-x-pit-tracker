@@ -35,10 +35,11 @@ Do this again after a game update that adds items. The tracker also works withou
 
 ## Pages
 
-- **Live run** shows the choices on screen, the items that you hold, and the missing entries in reach.
+- **Live run** shows the choices on screen, the items to look for, the items that you hold, and the missing entries in reach.
   It plays a sound when a choice is a new entry, or the last ingredient of a missing entry.
   The sound works on all pages of the tracker, also while the game hides the browser.
   Click the page one time after you open it, because browsers block sound before that. The **Sound** box turns it off.
+  When the run ends, the page opens **Next runs**. It goes back when the next run starts, unless you chose a different page.
 - **Next runs** shows the balls that you can make now, and the missing passives for each character.
 - **Balls** and **Passives** show all recipes and their status.
 - **Enemies** shows the enemies of each level.
@@ -61,6 +62,11 @@ The ranking is for the encyclopedia only. It does not know which choice makes th
 On the fuser screen, it ranks the evolutions that the game offers. It warns you when an evolution uses an ingredient of a different missing entry.
 It ignores entries that you cannot get in this run, for example when they need a different character.
 It does not count fused balls as ingredients.
+
+### Items to look for
+
+This list shows up to 8 basic items for the current run. It includes only items that you can get with your characters, and entries that fit in your free slots.
+An item is higher in the list when it helps more missing entries, and when those entries need fewer other items.
 
 ### Full slots
 
