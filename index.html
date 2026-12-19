@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BALL x PIT encyclopedia tracker</title>
+<style>
+:root { color-scheme: dark; --bg:#17110f; --panel:#231a17; --line:#42302a; --text:#f0e4da; --dim:#b39c8f; --accent:#f0743e; --ready:#f2c14e; --done:#7cc08a; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
+main { max-width:1080px; margin:auto; padding:24px 16px 60px; }
+header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; justify-content:space-between; }
+h1 { font-size:22px; margin:0; } h2 { font-size:17px; margin:28px 0 10px; }
+.dim { color:var(--dim); } #error { color:#ff8d7a; }
+#bars { display:grid; grid-template-columns:repeat(3,1fr); gap:12px 20px; margin:20px 0; }
+.bar div { height:6px; background:var(--line); border-radius:3px; margin-top:4px; overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); } .bar.full i { background:var(--done); }
+.bar span { float:right; font-variant-numeric:tabular-nums; }
+nav { position:sticky; top:0; background:var(--bg); padding:10px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-bottom:1px solid var(--line); z-index:1; }
+button, input[type=search], select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 12px; }
+button { cursor:pointer; } button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b0d06; font-weight:600; }
+:focus-visible { outline:2px solid var(--ready); outline-offset:1px; }
+input[type=search] { flex:1 1 140px; min-width:0; }
+.row { display:grid; grid-template-columns:190px 1fr 210px; gap:4px 16px; padding:9px 0; border-bottom:1px solid var(--line); }
+.name { font-weight:600; } .state { text-align:right; }
+.ready { color:var(--ready); } .done { color:var(--done); } .locked { color:var(--dim); }
+.or { color:var(--dim); padding:0 6px; }
+@media (max-width:700px) { #bars { grid-template-columns:1fr 1fr; } .row { grid-template-columns:1fr; } .state { text-align:left; } }
+</style>
+</head>
+<body>
+<main>
+<header><h1>BALL x PIT encyclopedia</h1><span class="dim" id="status" role="status">Reading the save file…</span></header>
+<p id="error" role="alert"></p>
+<section id="bars"></section>
+<nav>
+  <button data-tab="runs">Next runs</button><button data-tab="ball">Balls</button><button data-tab="passive">Passives</button><button data-tab="enemies">Enemies</button>
+  <input type="search" id="search" placeholder="Search name or ingredient" aria-label="Search">
+  <select id="set" aria-label="Content"><option value="all">Base + DLC</option><option value="dlc">DLC only</option><option value="base">Base only</option></select>
+  <label><input type="checkbox" id="missing" checked> Missing only</label>
+</nav>
+<section id="list"></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const unique = list => [...new Set(list)];
+let data, progress, tab = 'runs', lastText = '';
+
+const item = (kind, id) => data.items.find(i => i.kind === kind && i.id === id);
+const count = i => progress[i.kind][i.id] || 0;
+const enemyCount = e => progress.enemies[`${e.level}:${e.id}`] || 0;
+const character = id => data.characters.find(c => c.id === id).name;
+const hasCharacter = id => progress.characters.includes(id);
+const parts = (i, recipe) => recipe.map(id => item(i.kind, id));
+
+// Each result is a list of reasons why the item cannot be made yet. An empty list means it can.
+function blockers(i) {
+  if (i.recipes.length) {
+    const options = i.recipes.map(r => unique(parts(i, r).flatMap(blockers)));
+    return options.sort((a, b) => a.length - b.length)[0];
+  }
+  if (i.characters && !i.characters.some(hasCharacter)) return [`unlock ${i.characters.map(character).join(' or ')}`];
+  if (i.unlockLevel !== undefined && !count(i) && !progress.levels.includes(i.unlockLevel)) return [`beat ${data.levels[i.unlockLevel].name}`];
+  return [];
+}
+
+// Each element is a group of characters. The run needs one character from every group.
+function characterGroups(i) {
+  const groups = i.characters ? [i.characters] : i.recipes.length === 1 ? parts(i, i.recipes[0]).flatMap(characterGroups) : [];
+  return unique(groups.map(g => g.join())).map(g => g.split(',').map(Number));
+}
+
+const groupText = i => characterGroups(i).map(g => g.map(character).join(' or ')).join(' and ');
+const recipeText = i => i.recipes.map(r => parts(i, r).map(p => esc(p.name)).join(' + ')).join('<span class="or">or</span>');
+
+function state(i) {
+  if (count(i)) return `<span class="done">Done (${count(i)}×)</span>`;
+  const why = blockers(i);
+  return why.length ? `<span class="locked">First ${esc(why.join(', '))}</span>` : '<span class="ready">Available now</span>';
+}
+
+function row(i) {
+  const needs = groupText(i);
+  const source = i.recipes.length ? recipeText(i) : i.unlockLevel !== undefined ? `Beat ${esc(data.levels[i.unlockLevel].name)}` : 'Level-up choice';
+  return `<div class="row"><div class="name">${esc(i.name)}</div><div>${source}${needs ? `<div class="dim">Play ${esc(needs)}</div>` : ''}</div><div class="state">${state(i)}</div></div>`;
+}
+
+function visible(entry, done, text, dlc) {
+  const set = $('set').value, query = $('search').value.trim().toLowerCase();
+  return (!$('missing').checked || !done) && (set === 'all' || (set === 'dlc') === dlc) && (!query || text.toLowerCase().includes(query));
+}
+
+function itemList(kind) {
+  const shown = data.items.filter(i => i.kind === kind && visible(i, count(i), [i.name, groupText(i), ...i.recipes.flatMap(r => parts(i, r).map(p => p.name))].join(' '), i.dlc));
+  const rank = i => count(i) ? 2 : blockers(i).length ? 1 : 0;
+  return shown.sort((a, b) => rank(a) - rank(b)).map(row).join('');
+}
+
+function enemyList() {
+  return data.levels.map(level => {
+    const shown = data.enemies.filter(e => e.level === level.id && visible(e, enemyCount(e), `${e.name} ${level.name}`, level.dlc));
+    return shown.length ? `<h2>${esc(level.name)}</h2>` + shown.map(e => `<div class="row"><div class="name">${esc(e.name)}</div><div class="dim">${e.name === 'Decoy' ? 'Cannot be killed, so the save count can stay at 0' : ''}</div><div class="state">${enemyCount(e) ? `<span class="done">${enemyCount(e)} defeated</span>` : '<span class="ready">Not defeated</span>'}</div></div>`).join('') : '';
+  }).join('');
+}
+
+function runList() {
+  const missing = data.items.filter(i => !count(i) && visible(i, 0, [i.name, groupText(i)].join(' '), i.dlc));
+  const byCharacter = data.characters.map(c => ({ c, open: hasCharacter(c.id), items: missing.filter(i => characterGroups(i).flat().includes(c.id)) })).filter(x => x.items.length);
+  byCharacter.sort((a, b) => b.open - a.open || b.items.length - a.items.length);
+  const balls = missing.filter(i => i.kind === 'ball' && !blockers(i).length);
+  return (balls.length ? `<h2>Balls you can make now</h2>${balls.map(row).join('')}` : '')
+    + byCharacter.map(x => `<h2>${esc(x.c.name)}${x.open ? '' : ' <span class="dim">(not unlocked)</span>'}</h2>${x.items.map(row).join('')}`).join('');
+}
+
+function bar(label, entries, done) {
+  if (!entries.length) return '';
+  const n = entries.filter(done).length;
+  return `<div class="bar ${n === entries.length ? 'full' : ''}">${label}<span>${n} / ${entries.length}</span><div><i style="width:${100 * n / entries.length}%"></i></div></div>`;
+}
+
+function render() {
+  if (!data || !progress) return;
+  const isDlc = e => e.dlc ?? data.levels[e.level].dlc;
+  $('bars').innerHTML = [true, false].map(dlc => {
+    const name = dlc ? 'DLC' : 'Base', pick = list => list.filter(e => isDlc(e) === dlc);
+    return bar(`${name} balls`, pick(data.items.filter(i => i.kind === 'ball')), count)
+      + bar(`${name} passives`, pick(data.items.filter(i => i.kind === 'passive')), count)
+      + bar(`${name} enemies`, pick(data.enemies), enemyCount);
+  }).join('');
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  $('list').innerHTML = (tab === 'runs' ? runList() : tab === 'enemies' ? enemyList() : itemList(tab)) || '<p class="dim">Nothing to show. Change the filters to see more.</p>';
+}
+
+async function refresh() {
+  try {
+    data ??= await (await fetch('/data')).json();
+    const response = await fetch('/progress'), text = await response.text(), value = JSON.parse(text);
+    if (!response.ok) throw new Error(value.error);
+    $('error').textContent = '';
+    $('status').textContent = `${value.file}, saved ${new Date(value.savedAt * 1000).toLocaleString()}`;
+    if (text !== lastText) { lastText = text; progress = value; render(); }
+  } catch (error) {
+    $('error').textContent = `Cannot read the progress: ${error.message}. The page tries again every 5 seconds.`;
+  }
+}
+
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+$('search').oninput = $('set').onchange = $('missing').onchange = render;
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>
