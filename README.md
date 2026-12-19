@@ -1,7 +1,8 @@
 # BALL x PIT encyclopedia tracker
 
 This program shows which encyclopedia entries are still missing, and how to get them.
-It reads the save file of the game. It never writes to the save file.
+It also reads the current run from the memory of the game, and suggests what to pick.
+It only reads. It never changes the save file or the game.
 
 ## Start
 
@@ -11,9 +12,20 @@ You need Windows and Python 3.9 or later. There are no other dependencies.
 2. The tracker opens in your browser.
 3. Keep the page open while you play. It reads the save again every 5 seconds.
 
-The game writes the save at certain moments only. New items show after the next save.
+While the game runs, new balls and passives show at once.
+Enemies, characters, and levels come from the save file, so they show after the next save.
 
-Options:
+## Icons
+
+The repository does not contain icons, because they belong to the game. You can copy them from your installed game:
+
+1. Run `python -m pip install UnityPy`.
+2. Run `python extract_icons.py`.
+
+Do this again after a game update that adds items. The tracker also works without icons.
+
+## Options
+
 
 - `--save PATH` reads a specified save file. The default is the save slot with the newest change.
 - `--port N` uses a different port. The default is 8765.
@@ -21,6 +33,10 @@ Options:
 
 ## Pages
 
+- **Live run** shows the choices on screen, the items that you hold, and the missing entries in reach.
+  It plays a sound when a choice is a new entry, or the last ingredient of a missing entry.
+  The sound works on all pages of the tracker, also while the game hides the browser.
+  Click the page one time after you open it, because browsers block sound before that. The **Sound** box turns it off.
 - **Next runs** shows the balls that you can make now, and the missing passives for each character.
 - **Balls** and **Passives** show all recipes and their status.
 - **Enemies** shows the enemies of each level.
@@ -31,14 +47,32 @@ Options:
 - An enemy is done when its `NumDefeated` value for that level is more than 0.
 - The Decoy enemy cannot be killed. Its count can stay at 0. Look in the game to check this entry.
 
+## How it ranks the choices
+
+The ranking is for the encyclopedia only. It does not know which choice makes the run stronger.
+
+1. An item that you never had.
+2. The last ingredient of a missing entry.
+3. A level for an ingredient that you hold.
+4. A step toward a missing entry that needs more ingredients.
+
+On the fuser screen, it ranks the evolutions that the game offers. It warns you when an evolution uses an ingredient of a different missing entry.
+It ignores entries that you cannot get in this run, for example when they need a different character.
+It does not count fused balls as ingredients.
+
 ## Files
 
 - `odin_save.py` reads the save format (Odin Serializer binary).
 - `data.json` contains the recipes, characters, levels, and enemies of game version 1.308.
+- `game_memory.py` finds objects in the game memory by class name and field name.
+- `live_run.py` reads the current run.
+- `extract_icons.py` copies the icons from the installed game to the `icons` folder.
 - `tracker.py` is the local web server.
 - `index.html` is the page.
+- `advice.js` ranks the choices.
 
 A game update can add items. `data.json` then needs an update too.
+A new Unity version can change the memory layout. Then only the Live run page stops working.
 
 ## Credits
 

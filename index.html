@@ -20,9 +20,13 @@ nav { position:sticky; top:0; background:var(--bg); padding:10px 0; display:flex
 button, input[type=search], select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 12px; }
 button { cursor:pointer; } button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b0d06; font-weight:600; }
 :focus-visible { outline:2px solid var(--ready); outline-offset:1px; }
+#filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; flex:1 1 300px; } #filters[hidden] { display:none; }
+.best { background:var(--panel); box-shadow:-3px 0 0 var(--ready); padding-left:10px; }
 input[type=search] { flex:1 1 140px; min-width:0; }
 .row { display:grid; grid-template-columns:190px 1fr 210px; gap:4px 16px; padding:9px 0; border-bottom:1px solid var(--line); }
 .name { font-weight:600; } .state { text-align:right; }
+.name { display:flex; align-items:center; gap:10px; } .row { align-items:center; } h2 { display:flex; align-items:center; gap:10px; }
+.icon { width:36px; height:36px; object-fit:contain; flex:none; } .icon.small { width:22px; height:22px; vertical-align:-6px; margin-right:5px; } .icon.pixel { image-rendering:pixelated; }
 .ready { color:var(--ready); } .done { color:var(--done); } .locked { color:var(--dim); }
 .or { color:var(--dim); padding:0 6px; }
 @media (max-width:700px) { #bars { grid-template-columns:1fr 1fr; } .row { grid-template-columns:1fr; } .state { text-align:left; } }
@@ -34,21 +38,23 @@ input[type=search] { flex:1 1 140px; min-width:0; }
 <p id="error" role="alert"></p>
 <section id="bars"></section>
 <nav>
-  <button data-tab="runs">Next runs</button><button data-tab="ball">Balls</button><button data-tab="passive">Passives</button><button data-tab="enemies">Enemies</button>
-  <input type="search" id="search" placeholder="Search name or ingredient" aria-label="Search">
+  <button data-tab="live">Live run</button><button data-tab="runs">Next runs</button><button data-tab="ball">Balls</button><button data-tab="passive">Passives</button><button data-tab="enemies">Enemies</button>
+  <span id="filters"><input type="search" id="search" placeholder="Search name or ingredient" aria-label="Search">
   <select id="set" aria-label="Content"><option value="all">Base + DLC</option><option value="dlc">DLC only</option><option value="base">Base only</option></select>
-  <label><input type="checkbox" id="missing" checked> Missing only</label>
+  <label><input type="checkbox" id="missing" checked> Missing only</label></span>
+  <label><input type="checkbox" id="sound"> Sound <span class="ready" id="sound-help" hidden>(click the page to allow it)</span></label>
 </nav>
 <section id="list"></section>
 </main>
+<script src="/advice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const unique = list => [...new Set(list)];
-let data, progress, tab = 'runs', lastText = '';
+let data, progress, live = { status: 'closed' }, advisor, tab, lastText = '', lastLive = '';
 
 const item = (kind, id) => data.items.find(i => i.kind === kind && i.id === id);
-const count = i => progress[i.kind][i.id] || 0;
+const count = i => (live.counts || progress)[i.kind][i.id] || 0;
 const enemyCount = e => progress.enemies[`${e.level}:${e.id}`] || 0;
 const character = id => data.characters.find(c => c.id === id).name;
 const hasCharacter = id => progress.characters.includes(id);
@@ -71,8 +77,12 @@ function characterGroups(i) {
   return unique(groups.map(g => g.join())).map(g => g.split(',').map(Number));
 }
 
+const icon = (name, small = false) => data.hasIcons ? `<img class="icon ${small ? 'small' : ''} ${name.startsWith('enemy') ? '' : 'pixel'}" src="/icons/${name}.png" alt="">` : '';
+const itemIcon = (i, small) => icon(`${i.kind}-${i.id}`, small);
+const withIcons = list => list.map(i => `<span style="white-space:nowrap">${itemIcon(i, true)}${esc(i.name)}</span>`);
+
 const groupText = i => characterGroups(i).map(g => g.map(character).join(' or ')).join(' and ');
-const recipeText = i => i.recipes.map(r => parts(i, r).map(p => esc(p.name)).join(' + ')).join('<span class="or">or</span>');
+const recipeText = i => i.recipes.map(r => withIcons(parts(i, r)).join(' + ')).join('<span class="or">or</span>');
 
 function state(i) {
   if (count(i)) return `<span class="done">Done (${count(i)}×)</span>`;
@@ -83,7 +93,7 @@ function state(i) {
 function row(i) {
   const needs = groupText(i);
   const source = i.recipes.length ? recipeText(i) : i.unlockLevel !== undefined ? `Beat ${esc(data.levels[i.unlockLevel].name)}` : 'Level-up choice';
-  return `<div class="row"><div class="name">${esc(i.name)}</div><div>${source}${needs ? `<div class="dim">Play ${esc(needs)}</div>` : ''}</div><div class="state">${state(i)}</div></div>`;
+  return `<div class="row"><div class="name">${itemIcon(i)}${esc(i.name)}</div><div>${source}${needs ? `<div class="dim">Play ${esc(needs)}</div>` : ''}</div><div class="state">${state(i)}</div></div>`;
 }
 
 function visible(entry, done, text, dlc) {
@@ -100,7 +110,7 @@ function itemList(kind) {
 function enemyList() {
   return data.levels.map(level => {
     const shown = data.enemies.filter(e => e.level === level.id && visible(e, enemyCount(e), `${e.name} ${level.name}`, level.dlc));
-    return shown.length ? `<h2>${esc(level.name)}</h2>` + shown.map(e => `<div class="row"><div class="name">${esc(e.name)}</div><div class="dim">${e.name === 'Decoy' ? 'Cannot be killed, so the save count can stay at 0' : ''}</div><div class="state">${enemyCount(e) ? `<span class="done">${enemyCount(e)} defeated</span>` : '<span class="ready">Not defeated</span>'}</div></div>`).join('') : '';
+    return shown.length ? `<h2>${esc(level.name)}</h2>` + shown.map(e => `<div class="row"><div class="name">${icon(`enemy-${e.level}-${e.id}`)}${esc(e.name)}</div><div class="dim">${e.name === 'Decoy' ? 'Cannot be killed, so the save count can stay at 0' : ''}</div><div class="state">${enemyCount(e) ? `<span class="done">${enemyCount(e)} defeated</span>` : '<span class="ready">Not defeated</span>'}</div></div>`).join('') : '';
   }).join('');
 }
 
@@ -110,7 +120,29 @@ function runList() {
   byCharacter.sort((a, b) => b.open - a.open || b.items.length - a.items.length);
   const balls = missing.filter(i => i.kind === 'ball' && !blockers(i).length);
   return (balls.length ? `<h2>Balls you can make now</h2>${balls.map(row).join('')}` : '')
-    + byCharacter.map(x => `<h2>${esc(x.c.name)}${x.open ? '' : ' <span class="dim">(not unlocked)</span>'}</h2>${x.items.map(row).join('')}`).join('');
+    + byCharacter.map(x => `<h2>${icon(`character-${x.c.id}`)}${esc(x.c.name)}${x.open ? '' : ' <span class="dim">(not unlocked)</span>'}</h2>${x.items.map(row).join('')}`).join('');
+}
+
+const liveRow = (item, text, side = '', best = false) => `<div class="row ${best ? 'best' : ''}"><div class="name">${item ? itemIcon(item) + esc(item.name) : 'Other upgrade'}</div><div>${text}</div><div class="state">${side}</div></div>`;
+const nameList = list => withIcons(list).join(', ');
+
+function optionList(options, fuser) {
+  if (!options.length) return `<p class="dim">${fuser ? 'No evolution is available.' : 'The game shows no choices.'}</p>`;
+  const help = options.some(o => o.best) ? '' : '<p class="dim">None of these help the encyclopedia. Pick what makes the run stronger.</p>';
+  return help + options.map(o => liveRow(o.item, esc(o.reasons.join('. ')) || '<span class="dim">No effect on the encyclopedia</span>', o.best ? '<span class="ready">Best for the encyclopedia</span>' : '', o.best)).join('');
+}
+
+function liveView() {
+  if (live.error) return `<p class="dim">Cannot read the game at the moment: ${esc(live.error)}. The page tries again every second.</p>`;
+  if (live.status === 'closed') return '<p class="dim">The game is not running. Start BALL x PIT to see suggestions here.</p>';
+  if (live.status !== 'run') return '<p class="dim">The game is open, but no run is active. Start a run to see suggestions here.</p>';
+  const { held, targets, options } = advisor.analyse(live);
+  const fuser = live.screen === 'fuser';
+  const near = targets.filter(t => t.needs.length < 2).slice(0, 15);
+  return `<p class="dim">${esc(data.levels[live.level].name)}, ${live.characters.map(id => icon(`character-${id}`, true) + esc(character(id))).join(' and ')}</p>`
+    + (live.screen ? `<h2>${fuser ? 'Evolutions on screen' : 'Choices on screen'}</h2>${optionList(options, fuser)}` : '')
+    + `<h2>What you hold</h2>${held.map(h => liveRow(h.item, h.fused ? '<span class="dim">Fused, so not counted as an ingredient</span>' : h.keepFor.length ? `Keep for ${nameList(h.keepFor)}` : '<span class="dim">Free to use</span>', `<span class="dim">Level ${h.level + 1}</span>`)).join('') || '<p class="dim">Nothing yet.</p>'}`
+    + `<h2>Missing entries in reach</h2>${near.map(t => liveRow(t.item, recipeText(t.item), t.ready ? '<span class="ready">Ready to evolve</span>' : t.needs.length ? `<span class="locked">Needs ${nameList(t.needs)}</span>` : '<span class="done">Level up the ingredients</span>')).join('') || '<p class="dim">No missing entry is one ingredient away.</p>'}`;
 }
 
 function bar(label, entries, done) {
@@ -121,6 +153,8 @@ function bar(label, entries, done) {
 
 function render() {
   if (!data || !progress) return;
+  tab ??= live.status === 'run' ? 'live' : 'runs';
+  $('filters').hidden = tab === 'live';
   const isDlc = e => e.dlc ?? data.levels[e.level].dlc;
   $('bars').innerHTML = [true, false].map(dlc => {
     const name = dlc ? 'DLC' : 'Base', pick = list => list.filter(e => isDlc(e) === dlc);
@@ -129,12 +163,15 @@ function render() {
       + bar(`${name} enemies`, pick(data.enemies), enemyCount);
   }).join('');
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
-  $('list').innerHTML = (tab === 'runs' ? runList() : tab === 'enemies' ? enemyList() : itemList(tab)) || '<p class="dim">Nothing to show. Change the filters to see more.</p>';
+  $('list').innerHTML = (tab === 'live' ? liveView() : tab === 'runs' ? runList() : tab === 'enemies' ? enemyList() : itemList(tab)) || '<p class="dim">Nothing to show. Change the filters to see more.</p>';
 }
 
 async function refresh() {
   try {
-    data ??= await (await fetch('/data')).json();
+    if (!data) {
+      data = await (await fetch('/data')).json();
+      advisor = createAdvisor(data.items, data.characters, i => !count(i), i => !blockers(i).length);
+    }
     const response = await fetch('/progress'), text = await response.text(), value = JSON.parse(text);
     if (!response.ok) throw new Error(value.error);
     $('error').textContent = '';
@@ -145,10 +182,74 @@ async function refresh() {
   }
 }
 
+async function refreshLive() {
+  try {
+    const text = await (await fetch('/live')).text();
+    if (text === lastLive) return;
+    lastLive = text;
+    live = { counts: live.counts, ...JSON.parse(text) };
+    render();
+  } catch {
+    // refresh() shows the message when the tracker does not answer.
+  }
+}
+
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
 $('search').oninput = $('set').onchange = $('missing').onchange = render;
-refresh();
-setInterval(refresh, 5000);
+
+const audio = new AudioContext();
+let lastAlert = '';
+
+function playChime() {
+  [660, 880, 1320].forEach((frequency, n) => {
+    const at = audio.currentTime + n * 0.14, tone = audio.createOscillator(), volume = audio.createGain();
+    tone.frequency.value = frequency;
+    volume.gain.setValueAtTime(0.3, at);
+    volume.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+    tone.connect(volume).connect(audio.destination);
+    tone.start(at);
+    tone.stop(at + 0.5);
+  });
+}
+
+// Plays one time for each set of choices that contains something important.
+function alertChoice() {
+  if (!live.screen) lastAlert = '';
+  if (!live.screen || !advisor || !progress || !$('sound').checked || audio.state !== 'running') return;
+  const { options } = advisor.analyse(live);
+  const key = live.screen + options.map(o => o.item && `${o.item.kind}-${o.item.id}`).sort();
+  if (key === lastAlert) return;
+  lastAlert = key;
+  if (options.some(o => o.important)) playChime();
+}
+
+// Browsers block sound until the player clicks or types on the page.
+const showSoundHelp = () => { $('sound-help').hidden = !$('sound').checked || audio.state === 'running'; };
+audio.onstatechange = showSoundHelp;
+document.addEventListener('pointerdown', () => audio.resume());
+document.addEventListener('keydown', () => audio.resume());
+$('sound').checked = localStorage.getItem('sound') !== 'off';
+$('sound').onchange = async () => {
+  localStorage.setItem('sound', $('sound').checked ? 'on' : 'off');
+  showSoundHelp();
+  if ($('sound').checked) { await audio.resume(); playChime(); }
+};
+showSoundHelp();
+
+// Browsers slow down the timers of a hidden page, but not the timers of a worker.
+const timer = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'])));
+
+async function start() {
+  await refreshLive();
+  await refresh();
+  let ticks = 0;
+  timer.onmessage = async () => {
+    if (++ticks % 5 === 0) refresh();
+    await refreshLive();
+    alertChoice();
+  };
+}
+start();
 </script>
 </body>
 </html>

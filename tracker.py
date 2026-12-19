@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import odin_save
+from live_run import LiveRun
 
 HERE = Path(__file__).resolve().parent
 SAVE_DIR = Path.home() / "AppData/LocalLow/Kenny Sun/BALL x PIT"
@@ -45,12 +46,23 @@ def read_progress(path):
 
 
 def build_handler(save_path):
+    live = LiveRun()
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/":
                 self.reply(200, "text/html", (HERE / "index.html").read_bytes())
+            elif self.path == "/advice.js":
+                self.reply(200, "text/javascript", (HERE / "advice.js").read_bytes())
+            elif self.path == "/live":
+                try:
+                    self.reply_json(200, live.read())
+                except Exception as error:
+                    self.reply_json(500, {"error": f"{type(error).__name__}: {error}"})
             elif self.path == "/data":
-                self.reply_json(200, DATA)
+                self.reply_json(200, {**DATA, "hasIcons": (HERE / "icons").is_dir()})
+            elif re.fullmatch(r"/icons/[a-z0-9-]+\.png", self.path) and (HERE / self.path[1:]).is_file():
+                self.reply(200, "image/png", (HERE / self.path[1:]).read_bytes(), "max-age=3600")
             elif self.path == "/progress":
                 try:
                     self.reply_json(200, read_progress(save_path or find_save()))
@@ -62,11 +74,11 @@ def build_handler(save_path):
         def reply_json(self, status, value):
             self.reply(status, "application/json", json.dumps(value).encode())
 
-        def reply(self, status, content_type, body):
+        def reply(self, status, content_type, body, cache="no-store"):
             self.send_response(status)
-            self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+            self.send_header("Content-Type", content_type if content_type.startswith("image/") else f"{content_type}; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
             self.end_headers()
             self.wfile.write(body)
 
@@ -76,6 +88,10 @@ def build_handler(save_path):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False  # on Windows, reuse lets two trackers share one port
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save", type=Path, help="save file to read (default: the newest save slot)")
@@ -83,9 +99,14 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
     args = parser.parse_args()
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), build_handler(args.save))
+    try:
+        server = Server(("127.0.0.1", args.port), build_handler(args.save))
+    except OSError:
+        parser.exit(1, f"Port {args.port} is in use. Close the other tracker, or use --port.\n")
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Tracker is running at {url} (press Ctrl+C to stop)")
+    if not (HERE / "icons").is_dir():
+        print("To show icons, run: python -m pip install UnityPy, then python extract_icons.py")
     if not args.no_browser:
         webbrowser.open(url)
     try:
