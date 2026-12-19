@@ -2,6 +2,8 @@
 import argparse
 import json
 import re
+import socket
+import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -92,6 +94,10 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = False  # on Windows, reuse lets two trackers share one port
 
 
+class ServerV6(Server):
+    address_family = socket.AF_INET6  # Windows tries ::1 first for localhost, and waits 2 s if nothing listens
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save", type=Path, help="save file to read (default: the newest save slot)")
@@ -100,7 +106,9 @@ def main():
     args = parser.parse_args()
 
     try:
-        server = Server(("127.0.0.1", args.port), build_handler(args.save))
+        handler = build_handler(args.save)
+        server = Server(("127.0.0.1", args.port), handler)
+        server_v6 = ServerV6(("::1", args.port), handler)
     except OSError:
         parser.exit(1, f"Port {args.port} is in use. Close the other tracker, or use --port.\n")
     url = f"http://127.0.0.1:{args.port}/"
@@ -109,6 +117,7 @@ def main():
         print("To show icons, run: python -m pip install UnityPy, then python extract_icons.py")
     if not args.no_browser:
         webbrowser.open(url)
+    threading.Thread(target=server_v6.serve_forever, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

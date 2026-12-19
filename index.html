@@ -133,7 +133,7 @@ function optionList(options, fuser) {
 }
 
 function liveView() {
-  if (live.error) return `<p class="dim">Cannot read the game at the moment: ${esc(live.error)}. The page tries again every second.</p>`;
+  if (live.error) return `<p class="dim">Cannot read the game at the moment: ${esc(live.error)}. The page tries again automatically.</p>`;
   if (live.status === 'closed') return '<p class="dim">The game is not running. Start BALL x PIT to see suggestions here.</p>';
   if (live.status !== 'run') return '<p class="dim">The game is open, but no run is active. Start a run to see suggestions here.</p>';
   const { held, targets, options } = advisor.analyse(live);
@@ -237,15 +237,18 @@ $('sound').onchange = async () => {
 showSoundHelp();
 
 // Browsers slow down the timers of a hidden page, but not the timers of a worker.
-const timer = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'])));
+const timer = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 200)'])));
 
 async function start() {
   await refreshLive();
   await refresh();
-  let ticks = 0;
+  let ticks = 0, busy = false;
   timer.onmessage = async () => {
-    if (++ticks % 5 === 0) refresh();
+    if (++ticks % 25 === 0) refresh();
+    if (busy) return;
+    busy = true;
     await refreshLive();
+    busy = false;
     alertChoice();
   };
 }
