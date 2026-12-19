@@ -1,6 +1,6 @@
-"""Copies the item, enemy, and character icons from the installed game to the icons folder.
+"""Copies the icons, the menu frames, and the fonts from the installed game to the icons folder.
 
-This script needs UnityPy: python -m pip install UnityPy
+This script needs two packages: python -m pip install UnityPy fonttools
 """
 import argparse
 import json
@@ -10,10 +10,20 @@ import winreg
 from pathlib import Path
 
 import UnityPy
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from PIL import ImageStat
 
 HERE = Path(__file__).resolve().parent
 ASSETS = ["globalgamemanagers.assets", "resources.assets", "sharedassets1.assets"]
 NAME_AT = 28  # every MonoBehaviour starts with 28 bytes of header, then its name
+FRAMES = [
+    "background_pattern", "backing_panel", "button_grid_default", "button_grid_highlighted", "button_simple_default",
+    "button_simple_hover", "button_simple_pressed", "checkbox_backing", "checkbox_x", "settings_fill", "settings_slider_backing",
+]
+FONTS = {"cloak": (16, 12), "kingdom": (20, 16)}  # name: (size in pixels, ascent in pixels)
+PIXEL = 64  # font units for one pixel
+GLYPH_SIZE, CHARACTER_SIZE = 52, 16  # sizes of the TextMesh Pro table entries
 GUID = re.compile(r"[0-9a-f]{32}")
 
 
@@ -85,6 +95,63 @@ def enemy_icons(raw):
             yield text, offset - (104 if has_prefab else 72)
 
 
+def longest_table(raw, size, is_entry):
+    """Return the offsets of the longest row of entries that look correct."""
+    best = []
+    for start in range(0, len(raw) - size, 4):
+        table = []
+        for offset in range(start, len(raw) - size, size):
+            if not is_entry(offset):
+                break
+            table.append(offset)
+        if len(table) > len(best):
+            best = table
+    return best
+
+
+def build_font(name, raw, atlas, path):
+    """Make a TrueType font from a pixel font of TextMesh Pro. Each row of pixels becomes a rectangle."""
+    size, ascent = FONTS[name]
+    glyph_table = longest_table(raw, GLYPH_SIZE, lambda at: struct.unpack_from("<f", raw, at + 40)[0] == 1
+                                and all(0 <= value <= atlas.width for value in struct.unpack_from("<4i", raw, at + 24)))
+    characters = longest_table(raw, CHARACTER_SIZE, lambda at: int32(raw, at) == 1
+                               and struct.unpack_from("<f", raw, at + 12)[0] == 1 and 0 < int32(raw, at + 4) < 0x10000)
+    pixels = atlas.getchannel("A").load()
+    glyphs, widths = {".notdef": TTGlyphPen(None).glyph()}, {".notdef": (size * PIXEL // 2, 0)}
+    for at in glyph_table:
+        index, _, _, left, top, advance, x, y, width, height = struct.unpack_from("<I5f4i", raw, at)
+        pen = TTGlyphPen(None)
+        for row in range(height):
+            line = [pixels[x + column, atlas.height - y - height + row] for column in range(width)]
+            column = 0
+            while column < width:
+                end = column
+                while end < width and line[end] > 127:
+                    end += 1
+                if end > column:
+                    x0, x1 = (int(left) + column) * PIXEL, (int(left) + end) * PIXEL
+                    y1 = (int(top) - row) * PIXEL
+                    pen.moveTo((x0, y1 - PIXEL))
+                    pen.lineTo((x0, y1))
+                    pen.lineTo((x1, y1))
+                    pen.lineTo((x1, y1 - PIXEL))
+                    pen.closePath()
+                column = end + 1
+        glyphs[f"g{index}"] = pen.glyph()
+        widths[f"g{index}"] = (int(advance * PIXEL), int(left) * PIXEL)
+    unicode_map = {int32(raw, at + 4): f"g{int32(raw, at + 8)}" for at in characters}
+    font = FontBuilder(size * PIXEL, isTTF=True)
+    font.setupGlyphOrder(list(glyphs))
+    font.setupCharacterMap({code: glyph for code, glyph in unicode_map.items() if glyph in glyphs})
+    font.setupGlyf(glyphs)
+    font.setupHorizontalMetrics(widths)
+    font.setupHorizontalHeader(ascent=ascent * PIXEL, descent=(ascent - size) * PIXEL)
+    font.setupNameTable({"familyName": name, "styleName": "Regular"})
+    font.setupOS2(sTypoAscender=ascent * PIXEL, sTypoDescender=(ascent - size) * PIXEL, usWinAscent=ascent * PIXEL, usWinDescent=(size - ascent) * PIXEL)
+    font.setupPost()
+    font.save(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", type=Path, help="folder of the game (default: find it with Steam)")
@@ -111,12 +178,22 @@ def main():
             follow(source, raw, offset).read().image.save(out / f"{name}.png")
             saved.add(name)
 
+    fonts, atlases = {}, {}
     for obj in env.objects:
+        if obj.type.name == "Sprite" and obj.peek_name() in FRAMES:
+            sprite = obj.read()
+            red, _, blue, _ = ImageStat.Stat(sprite.image.convert("RGBA")).mean
+            if red > blue:  # some frames also have a blue version with the same name
+                sprite.image.save(out / f"ui-{sprite.m_Name.replace('_', '-')}.png")
+        elif obj.type.name == "Texture2D" and obj.peek_name() in [f"{name} Atlas" for name in FONTS]:
+            atlases[obj.peek_name().split()[0]] = obj.read().image
         if obj.type.name != "MonoBehaviour":
             continue
         raw = obj.get_raw_data()
         script = follow(obj, raw, 16)
         kind = script.read().m_ClassName if script else None
+        if kind == "TMP_FontAsset":
+            fonts[raw[NAME_AT + 4:NAME_AT + 4 + int32(raw, NAME_AT)].decode()] = raw
         if kind in ("HeroInfo", "PassiveInfo"):
             item_id, offset = item_icon(raw)
             save(f"{'ball' if kind == 'HeroInfo' else 'passive'}-{item_id}", obj, raw, offset)
@@ -128,7 +205,10 @@ def main():
             for name, offset in enemy_icons(raw):
                 save(enemies.get((enemy_id, name)), obj, raw, offset)
 
-    print(f"Saved {len(saved)} icons to {out}")
+    for name in FONTS:
+        build_font(name, fonts[name], atlases[name], out / f"font-{name}.ttf")
+
+    print(f"Saved {len(saved)} icons, the menu frames, and the fonts to {out}")
     if wanted - saved:
         print("Not found:", ", ".join(sorted(wanted - saved)))
 

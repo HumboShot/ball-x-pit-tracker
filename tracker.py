@@ -62,9 +62,9 @@ def build_handler(save_path):
                 except Exception as error:
                     self.reply_json(500, {"error": f"{type(error).__name__}: {error}"})
             elif self.path == "/data":
-                self.reply_json(200, {**DATA, "hasIcons": (HERE / "icons").is_dir()})
-            elif re.fullmatch(r"/icons/[a-z0-9-]+\.png", self.path) and (HERE / self.path[1:]).is_file():
-                self.reply(200, "image/png", (HERE / self.path[1:]).read_bytes(), "max-age=3600")
+                self.reply_json(200, {**DATA, "hasIcons": (HERE / "icons").is_dir(), "hasSkin": (HERE / "icons/font-cloak.ttf").is_file()})
+            elif re.fullmatch(r"/icons/[a-z0-9-]+\.(png|ttf)", self.path) and (HERE / self.path[1:]).is_file():
+                self.reply(200, "image/png" if self.path.endswith("png") else "font/ttf", (HERE / self.path[1:]).read_bytes(), "max-age=3600")
             elif self.path == "/progress":
                 try:
                     self.reply_json(200, read_progress(save_path or find_save()))
@@ -78,7 +78,7 @@ def build_handler(save_path):
 
         def reply(self, status, content_type, body, cache="no-store"):
             self.send_response(status)
-            self.send_header("Content-Type", content_type if content_type.startswith("image/") else f"{content_type}; charset=utf-8")
+            self.send_header("Content-Type", content_type if content_type.startswith(("image/", "font/")) else f"{content_type}; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", cache)
             self.end_headers()
@@ -113,8 +113,8 @@ def main():
         parser.exit(1, f"Port {args.port} is in use. Close the other tracker, or use --port.\n")
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Tracker is running at {url} (press Ctrl+C to stop)")
-    if not (HERE / "icons").is_dir():
-        print("To show icons, run: python -m pip install UnityPy, then python extract_icons.py")
+    if not (HERE / "icons/font-cloak.ttf").is_file():
+        print("To show the icons and the style of the game, run: python -m pip install UnityPy fonttools, then python extract_icons.py")
     if not args.no_browser:
         webbrowser.open(url)
     threading.Thread(target=server_v6.serve_forever, daemon=True).start()

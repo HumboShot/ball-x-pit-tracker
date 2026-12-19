@@ -18,14 +18,14 @@ The tracker was tested with Python 3.14 and game version 1.308.
 While the game runs, new balls and passives show at once.
 Enemies, characters, and levels come from the save file, so they show after the next save.
 
-## Icons
+## Icons and game style
 
-The repository does not contain icons, because they belong to the game. You can copy them from your installed game:
+The tracker can show the icons, menu frames, and fonts of the game. The repository does not contain them, because they belong to the game. You can copy them from your installed game:
 
-1. Run `python -m pip install UnityPy`.
+1. Run `python -m pip install UnityPy fonttools`.
 2. Run `python extract_icons.py`.
 
-Do this again after a game update that adds items. The tracker also works without icons.
+Do this again after a game update that adds items. The tracker also works without them, in a plain style.
 
 ## Options
 
@@ -39,7 +39,7 @@ Do this again after a game update that adds items. The tracker also works withou
   It plays a sound when a choice is a new entry, or the last ingredient of a missing entry.
   The sound works on all pages of the tracker, also while the game hides the browser.
   Click the page one time after you open it, because browsers block sound before that. The **Sound** box turns it off.
-  When the run ends, the page opens **Next runs**. It goes back when the next run starts, unless you chose a different page.
+  The tracker opens this page when a run starts. When the run ends, it opens **Next runs**, unless you chose a different page.
 - **Next runs** shows the balls that you can make now, and the missing passives for each character.
 - **Balls** and **Passives** show all recipes and their status.
 - **Enemies** shows the enemies of each level.
@@ -85,7 +85,7 @@ A choice shows a warning when it takes a slot that a missing entry needs.
 - `data.json` contains the recipes, characters, levels, and enemies of game version 1.308.
 - `game_memory.py` finds objects in the game memory by class name and field name.
 - `live_run.py` reads the current run.
-- `extract_icons.py` copies the icons from the installed game to the `icons` folder.
+- `extract_icons.py` copies the icons, frames, and fonts from the installed game to the `icons` folder.
 - `tracker.py` is the local web server.
 - `index.html` is the page.
 - `advice.js` ranks the choices.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BALL x PIT encyclopedia tracker</title>
 <style>
-:root { color-scheme: dark; --bg:#17110f; --panel:#231a17; --line:#42302a; --text:#f0e4da; --dim:#b39c8f; --accent:#f0743e; --ready:#f2c14e; --done:#7cc08a; }
+:root { color-scheme: dark; --bg:#1f191a; --panel:#281818; --line:#573523; --text:#f0e4da; --dim:#b59c86; --accent:#b27535; --ready:#f5bd48; --done:#8cc079; scrollbar-color:#7b5127 #1f191a; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
 main { max-width:1280px; margin:auto; padding:14px 16px 24px; }
@@ -34,11 +34,39 @@ input[type=search] { flex:1 1 140px; min-width:0; }
 .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:6px; }
 .cell { display:flex; align-items:center; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); line-height:1.3; }
 .cell > div { flex:1; min-width:0; } .cell .icon { width:30px; height:30px; } .cell .icon.small { width:18px; height:18px; vertical-align:-4px; margin-right:4px; }
-.top { display:flex; justify-content:space-between; gap:12px; } .top b { font-weight:600; } .top span { text-align:right; } .sub { font-size:13px; }
-.tiles .cell { background:var(--panel); border:0; border-radius:6px; padding:5px 8px; } .tiles .top > span { white-space:nowrap; } .cell.best { padding-left:10px; }
+.top { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; } .top b { font-weight:600; min-width:130px; } .side { margin-left:auto; text-align:right; } .sub { font-size:14px; }
+.tiles .cell { background:var(--panel); border:0; border-radius:6px; padding:5px 8px; } .tiles .top { flex-wrap:nowrap; } .tiles .top b { min-width:0; } .tiles .side { white-space:nowrap; } .cell.best { padding-left:10px; }
 .pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:0 24px; }
 @media (max-width:900px) { #bars { grid-template-columns:repeat(3,1fr); } }
 @media (max-width:700px) { #bars { grid-template-columns:1fr 1fr; } .row { grid-template-columns:1fr; } .state { text-align:left; } }
+
+/* The style of the game. It needs the frames and fonts that extract_icons.py copies. */
+@font-face { font-family:cloak; src:url(/icons/font-cloak.ttf); }
+@font-face { font-family:kingdom; src:url(/icons/font-kingdom.ttf); }
+.skin body { font:24px/1 cloak, serif; background:var(--bg) url(/icons/ui-background-pattern.png); }
+.skin h1, .skin h2 { font-family:kingdom, serif; font-weight:400; line-height:1; }
+.skin h1 { font-size:40px; } .skin h2 { font-size:30px; color:#e3b06a; } .skin .live h2 { margin:12px 0 2px; } .skin .live p { margin:4px 0; }
+.skin .top b { min-width:150px; } .skin .tiles .top b { min-width:0; } .skin .cell { line-height:1; padding:3px 0; }
+.skin .name, .skin .top b, .skin button[aria-pressed=true] { font-weight:400; }
+.skin .sub, .skin .sub * { font-size:24px; } .skin .sub { color:#d3bfa9; }
+.skin button, .skin nav, .skin #list, .skin .tiles .cell, .skin .best, .skin .bar div, .skin input, .skin select { image-rendering:pixelated; }
+.skin nav { background:var(--bg) url(/icons/ui-background-pattern.png); border:0; }
+.skin button { background:none; border:10px solid #7d5f3d; border-width:10px 12px; border-radius:0; border-image:url(/icons/ui-button-simple-default.png) 10 12 fill / 10px 12px; padding:0 4px; color:var(--text); }
+.skin button:hover { border-image-source:url(/icons/ui-button-simple-hover.png); }
+.skin button[aria-pressed=true] { background:none; border-image-source:url(/icons/ui-button-simple-hover.png); color:var(--ready); }
+.skin button:active { border-image-source:url(/icons/ui-button-simple-pressed.png); }
+.skin input[type=search], .skin select { background:#281818; border:7px solid #573523; border-radius:0; border-image:url(/icons/ui-checkbox-backing.png) 7 fill / 7px; padding:3px 6px; }
+.skin select { appearance:none; }
+.skin input[type=checkbox] { appearance:none; width:20px; height:20px; margin:0 4px 0 0; vertical-align:-4px; background:url(/icons/ui-checkbox-backing.png); }
+.skin input[type=checkbox]:checked { background:url(/icons/ui-checkbox-x.png) center no-repeat, url(/icons/ui-checkbox-backing.png); }
+.skin .bar div { height:14px; border-radius:0; background:none; border:solid #573523; border-width:4px 5px; border-image:url(/icons/ui-settings-slider-backing.png) 6 8 fill / 6px 8px; }
+.skin .bar i { background:linear-gradient(#d09048, #b27535 50%, #7e4d21); } .skin .bar.full i { background:linear-gradient(#a5d08f, #6f9f5c 50%, #476f3b); }
+.skin #list { border:26px solid #573523; border-image:url(/icons/ui-backing-panel.png) 31 fill / 31px; padding:0 2px; margin-top:4px; }
+.skin #list > h2:first-child { margin-top:4px; }
+.skin .tiles { grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); }
+.skin .tiles .cell, .skin .best { background:none; box-shadow:none; border:8px solid #7b5127; border-image:url(/icons/ui-button-grid-default.png) 12 fill / 12px; border-radius:0; padding:2px 4px; }
+.skin .best { border-image-source:url(/icons/ui-button-grid-highlighted.png); }
+@media (max-width:700px) { .skin .bar { font-size:20px; } .skin #list { border-width:18px 12px; border-image-width:31px; } }
 </style>
 </head>
 <body>
@@ -133,20 +161,21 @@ function runList() {
 }
 
 const nameList = list => withIcons(list).join(', ');
-const cell = (item, side, text, best = false) => `<div class="cell ${best ? 'best' : ''}">${item ? itemIcon(item) : ''}<div><div class="top"><b>${item ? esc(item.name) : 'Other upgrade'}</b><span>${side}</span></div>${text ? `<div class="sub">${text}</div>` : ''}</div></div>`;
+const cell = (item, side, text, best = false) => `<div class="cell ${best ? 'best' : ''}">${item ? itemIcon(item) : ''}<div><div class="top"><b>${item ? esc(item.name) : 'Other upgrade'}</b>${text ? `<span class="sub">${text}</span>` : ''}<span class="side">${side}</span></div></div></div>`;
+const tile = (item, side, text) => `<div class="cell">${itemIcon(item)}<div><div class="top"><b>${esc(item.name)}</b><span class="side">${side}</span></div>${text ? `<div class="sub">${text}</div>` : ''}</div></div>`;
 const shortList = (list, limit) => nameList(list.slice(0, limit)) + (list.length > limit ? ` and ${list.length - limit} more` : '');
 const more = (list, limit) => list.length > limit ? `<p class="dim">And ${list.length - limit} more</p>` : '';
 
 function optionList(options, fuser) {
   if (!options.length) return `<p class="dim">${fuser ? 'No evolution is available.' : 'The game shows no choices.'}</p>`;
   const help = options.some(o => o.best) ? '' : '<p class="dim">None of these help the encyclopedia. Pick what makes the run stronger.</p>';
-  return `${help}<div class="cells">${options.map(o => cell(o.item, o.best ? '<span class="ready">Best</span>' : '', esc(o.reasons.join('. ')) || '<span class="dim">No effect on the encyclopedia</span>', o.best)).join('')}</div>`;
+  return `${help}<div>${options.map(o => cell(o.item, o.best ? '<span class="ready">Best</span>' : '', esc(o.reasons.join('. ')) || '<span class="dim">No effect on the encyclopedia</span>', o.best)).join('')}</div>`;
 }
 
 function heldList(kind, held) {
   const limit = live.slots[kind], list = held.filter(h => h.kind === kind);
   if (!limit) return '';
-  const tiles = list.map(h => cell(h.item, `<span class="dim">Lvl ${h.level + 1}</span>`, h.fused ? '<span class="dim">Fused, not an ingredient</span>' : h.keepFor.length ? `<span class="ready">Keep for</span> ${shortList(h.keepFor, 2)}` : '')).join('');
+  const tiles = list.map(h => tile(h.item, `<span class="dim">Lvl ${h.level + 1}</span>`, h.fused ? '<span class="dim">Fused, not an ingredient</span>' : h.keepFor.length ? `<span class="ready">Keep for</span> ${shortList(h.keepFor, 2)}` : '')).join('');
   return `<h2>${kind === 'ball' ? 'Balls' : 'Passives'} <span class="${limit - list.length > 1 ? 'dim' : 'ready'}">${list.length} / ${limit}</span></h2><div class="tiles">${tiles}</div>`;
 }
 
@@ -194,6 +223,7 @@ function bar(label, entries, done) {
 
 function render() {
   if (!data || !progress) return;
+  document.documentElement.classList.toggle('skin', data.hasSkin);
   tab ??= live.status === 'run' ? 'live' : 'runs';
   $('filters').hidden = tab === 'live';
   $('list').className = tab === 'live' ? 'live' : '';
@@ -224,14 +254,13 @@ async function refresh() {
   }
 }
 
-// Opens "Next runs" when a run ends, and goes back when the next run starts.
-// It moves the player only from the live page, and not back after they choose a page.
-let wasRun = false, returnToLive = false;
+// Opens "Live run" when a run starts, and "Next runs" when it ends on the live page.
+let wasRun = false;
 function followRun() {
   if (live.status === 'busy') return;
   const isRun = live.status === 'run';
-  if (wasRun && !isRun && tab === 'live') { tab = 'runs'; returnToLive = true; scrollTo(0, 0); }
-  if (isRun && returnToLive) { tab = 'live'; returnToLive = false; scrollTo(0, 0); }
+  if (isRun && !wasRun) { tab = 'live'; scrollTo(0, 0); }
+  if (wasRun && !isRun && tab === 'live') { tab = 'runs'; scrollTo(0, 0); }
   wasRun = isRun;
 }
 
@@ -248,7 +277,7 @@ async function refreshLive() {
   }
 }
 
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; returnToLive = false; render(); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
 $('search').oninput = $('set').onchange = $('missing').onchange = render;
 
 const audio = new AudioContext();
