@@ -27,7 +27,7 @@ input[type=search] { flex:1 1 140px; min-width:0; }
 .name { font-weight:600; } .state { text-align:right; }
 .name { display:flex; align-items:center; gap:10px; } .row { align-items:center; } h2 { display:flex; align-items:center; gap:10px; }
 .icon { width:36px; height:36px; object-fit:contain; flex:none; } .icon.small { width:22px; height:22px; vertical-align:-6px; margin-right:5px; } .icon.pixel { image-rendering:pixelated; }
-.ready { color:var(--ready); } .done { color:var(--done); } .locked { color:var(--dim); }
+.ready { color:var(--ready); } .done { color:var(--done); } .locked { color:var(--dim); } .missed { color:#ef6a5b; }
 .or { color:var(--dim); padding:0 6px; }
 @media (max-width:700px) { #bars { grid-template-columns:1fr 1fr; } .row { grid-template-columns:1fr; } .state { text-align:left; } }
 </style>
@@ -132,17 +132,37 @@ function optionList(options, fuser) {
   return help + options.map(o => liveRow(o.item, esc(o.reasons.join('. ')) || '<span class="dim">No effect on the encyclopedia</span>', o.best ? '<span class="ready">Best for the encyclopedia</span>' : '', o.best)).join('');
 }
 
+function slotText(kind, used) {
+  const free = live.slots[kind] - used;
+  return `${kind === 'ball' ? 'Balls' : 'Passives'} <span class="${free > 1 ? '' : 'ready'}">${used} / ${live.slots[kind]}</span>`;
+}
+
+function targetRow(t) {
+  const kind = t.item.kind === 'ball' ? 'balls' : 'passives', count = t.peak === 1 ? '1 slot' : `${t.peak} slots`;
+  const text = t.item.recipes.length ? recipeText(t.item) : 'Level-up choice';
+  const needs = t.item.recipes.length && t.needs.length ? `<span class="locked">Needs ${nameList(t.needs)}</span>` : '';
+  const side = {
+    ok: t.ready ? '<span class="ready">Ready to evolve</span>' : t.needs.length ? needs || '<span class="locked">Take it when offered</span>' : '<span class="done">Level up the ingredients</span>',
+    tight: `<span class="ready">Keep ${count} free</span><br>${needs}`,
+    blocked: `${t.canFree ? `<span class="ready">First ${t.item.kind === 'ball' ? 'fuse or evolve' : 'evolve'} other ${kind}</span>` : `<span class="ready">Needs ${count}</span>`}<br>${needs}`,
+    missed: `<span class="missed">Missed in this run</span><br>${needs}`,
+  }[t.slots];
+  return liveRow(t.item, text, side);
+}
+
 function liveView() {
   if (live.error) return `<p class="dim">Cannot read the game at the moment: ${esc(live.error)}. The page tries again automatically.</p>`;
   if (live.status === 'closed') return '<p class="dim">The game is not running. Start BALL x PIT to see suggestions here.</p>';
   if (live.status !== 'run') return '<p class="dim">The game is open, but no run is active. Start a run to see suggestions here.</p>';
   const { held, targets, options } = advisor.analyse(live);
   const fuser = live.screen === 'fuser';
-  const near = targets.filter(t => t.needs.length < 2).slice(0, 15);
-  return `<p class="dim">${esc(data.levels[live.level].name)}, ${live.characters.map(id => icon(`character-${id}`, true) + esc(character(id))).join(' and ')}</p>`
+  const near = targets.filter(t => t.slots === 'tight' || (t.slots === 'ok' && t.needs.length < 2)).slice(0, 15);
+  const blocked = targets.filter(t => t.slots === 'blocked' || t.slots === 'missed').slice(0, 15);
+  return `<p class="dim">${esc(data.levels[live.level].name)}, ${live.characters.map(id => icon(`character-${id}`, true) + esc(character(id))).join(' and ')}</p><p>${slotText('ball', live.balls.length)}${live.slots.passive ? ` &nbsp; ${slotText('passive', live.passives.length)}` : ''}</p>`
     + (live.screen ? `<h2>${fuser ? 'Evolutions on screen' : 'Choices on screen'}</h2>${optionList(options, fuser)}` : '')
     + `<h2>What you hold</h2>${held.map(h => liveRow(h.item, h.fused ? '<span class="dim">Fused, so not counted as an ingredient</span>' : h.keepFor.length ? `Keep for ${nameList(h.keepFor)}` : '<span class="dim">Free to use</span>', `<span class="dim">Level ${h.level + 1}</span>`)).join('') || '<p class="dim">Nothing yet.</p>'}`
-    + `<h2>Missing entries in reach</h2>${near.map(t => liveRow(t.item, recipeText(t.item), t.ready ? '<span class="ready">Ready to evolve</span>' : t.needs.length ? `<span class="locked">Needs ${nameList(t.needs)}</span>` : '<span class="done">Level up the ingredients</span>')).join('') || '<p class="dim">No missing entry is one ingredient away.</p>'}`;
+    + `<h2>Missing entries in reach</h2>${near.map(targetRow).join('') || '<p class="dim">No missing entry is one ingredient away.</p>'}`
+    + (blocked.length ? `<h2>Blocked by full slots</h2>${blocked.map(targetRow).join('')}` : '');
 }
 
 function bar(label, entries, done) {
@@ -170,7 +190,7 @@ async function refresh() {
   try {
     if (!data) {
       data = await (await fetch('/data')).json();
-      advisor = createAdvisor(data.items, data.characters, i => !count(i), i => !blockers(i).length);
+      advisor = createAdvisor(data.items, i => !count(i), i => !blockers(i).length);
     }
     const response = await fetch('/progress'), text = await response.text(), value = JSON.parse(text);
     if (!response.ok) throw new Error(value.error);

@@ -62,6 +62,17 @@ On the fuser screen, it ranks the evolutions that the game offers. It warns you 
 It ignores entries that you cannot get in this run, for example when they need a different character.
 It does not count fused balls as ingredients.
 
+### Full slots
+
+The game offers no new balls or passives when the slots for them are full. The **Live run** page shows the used slots, and marks the missing entries that this affects:
+
+- **Keep 1 slot free**: one more item that is not an ingredient blocks this entry.
+- **First fuse or evolve other balls**, or **First evolve other passives**: the slots are full, but you can free one.
+- **Needs 2 slots**: you have a free slot, but not enough of them.
+- **Missed in this run**: the slots are full, and nothing that you hold can free one.
+
+A choice shows a warning when it takes a slot that a missing entry needs.
+
 ## Files
 
 - `odin_save.py` reads the save format (Odin Serializer binary).

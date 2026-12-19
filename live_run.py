@@ -4,9 +4,10 @@ import time
 
 import game_memory
 
-CLASSES = ["GameMgr", "BattleSaveData", "LevelUpUI", "UpgradeMgr", "MetaSaveData"]
+CLASSES = ["GameMgr", "BattleSaveData", "LevelUpUI", "UpgradeMgr", "MetaSaveData", "BuildingMgr"]
 PICK_STATES = (2, 4, 6, 7)  # GameState: kLevelUp, kPickTreasure, kBonusBall, kBonusPassive
 FUSER = 1  # LevelUpType: kFuser
+DOUBLE_PASSIVES, DOUBLE_BALLS = 14, 22  # CharProp: The Hoary Hoarder and The Ballbearer
 KINDS = {"HeroInfo": "ball", "PassiveInfo": "passive"}
 CHOICE_SIZE = 32  # size of the UpgradeChoice struct
 CHOICE_INFO, CHOICE_IS_NEW = 16, 24
@@ -55,7 +56,7 @@ class LiveRun:
         manager = game.static_ref("GameMgr", "I")
         run = game.static_ref("BattleSaveData", "I")
         # Unity clears m_CachedPtr when it destroys an object, so this is 0 after a run ends.
-        if not manager or not run or not game.ref(manager, "m_CachedPtr") or not game.ref(run, "CurChar"):
+        if not manager or not run or not game.static_ref("BuildingMgr", "I") or not game.ref(manager, "m_CachedPtr") or not game.ref(run, "CurChar"):
             return result
 
         result.update(
@@ -64,6 +65,7 @@ class LiveRun:
             characters=self.characters(run),
             balls=[self.held(entry) for entry in game.array(game.ref(run, "Heroes")) if entry],
             passives=[self.held(entry) for entry in game.array(game.ref(run, "Passives")) if entry],
+            slots=self.slots(run),
             screen=None,
         )
         ui = game.static_ref("LevelUpUI", "I")
@@ -86,6 +88,18 @@ class LiveRun:
         if manager:
             ids += [self.number(info, "Type") for info in game.array(game.ref(manager, "ComboChars")) if info]
         return list(dict.fromkeys(ids))
+
+    def slots(self, run):
+        """Same rules as StatUtl.GetMaxHeroes and StatUtl.GetMaxPassives in the game."""
+        game = self.game
+        buildings = game.static_ref("BuildingMgr", "I")
+        balls, passives = self.number(buildings, "NumBallSlots"), self.number(buildings, "NumPassiveSlots")
+        props = game.array(game.ref(game.ref(run, "CurChar"), "_hasProp"), "?")
+        if props[DOUBLE_BALLS]:
+            return {"ball": balls * 2, "passive": 0}
+        if props[DOUBLE_PASSIVES]:
+            return {"ball": 2, "passive": passives - 2 + balls}
+        return {"ball": balls, "passive": passives}
 
     def held(self, entry):
         game = self.game
