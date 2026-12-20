@@ -37,10 +37,11 @@ Do this again after a game update that adds items. The tracker also works withou
 
 - **Live run** shows the choices on screen, the items to look for, the items that you hold, and the missing entries in reach.
   It plays a high sound when a choice is a new entry, or the last ingredient of a missing entry.
+  It plays a short, softer sound when a choice is on the **Items to look for** list, but is not the last ingredient.
   It plays a lower, longer sound when a new path opens: a missing evolution needs one more item or less, and you have the slots for it.
-  Each path plays one time in a run. To hear both sounds, turn the **Sound** box off and on.
+  Each path plays one time in a run. To hear all three sounds, turn the **Sound** box off and on.
   The sounds work on all pages of the tracker, also while the game hides the browser.
-  Click the page one time after you open it, because browsers block sound before that. The **Sound** box turns them off.
+  Click the page one time after you open it, because browsers block sound before that. The **Sound** box turns all of them off.
   The tracker opens this page when a run starts. When the run ends, it opens **Next runs**, unless you chose a different page.
 - **Next runs** shows the balls that you can make now, and the missing passives for each character.
 - **Balls** and **Passives** show all recipes and their status.

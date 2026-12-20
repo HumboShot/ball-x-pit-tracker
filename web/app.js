@@ -199,6 +199,7 @@ const audio = new AudioContext();
 let lastAlert = '';
 
 const CHOICE_SOUND = { type: 'sine', notes: [660, 880, 1320], step: 0.14, length: 0.5 };
+const NEED_SOUND = { type: 'sine', notes: [587, 784], step: 0.16, length: 0.35 };
 const PATH_SOUND = { type: 'triangle', notes: [392, 523, 392, 784], step: 0.2, length: 0.7 };
 let soundEnd = 0;
 
@@ -239,7 +240,9 @@ function alertChoice() {
   const key = live.screen + options.map(o => o.item && `${o.item.kind}-${o.item.id}`).sort();
   if (key === lastAlert) return;
   lastAlert = key;
+  const needed = new Set(analysis.wanted.map(w => w.item));
   if (options.some(o => o.important)) play(CHOICE_SOUND);
+  else if (options.some(o => needed.has(o.item))) play(NEED_SOUND);
 }
 
 // Browsers block sound until the player clicks or types on the page.
@@ -251,7 +254,7 @@ $('sound').checked = localStorage.getItem('sound') !== 'off';
 $('sound').onchange = async () => {
   localStorage.setItem('sound', $('sound').checked ? 'on' : 'off');
   showSoundHelp();
-  if ($('sound').checked) { await audio.resume(); play(CHOICE_SOUND); play(PATH_SOUND); }
+  if ($('sound').checked) { await audio.resume(); play(CHOICE_SOUND); play(NEED_SOUND); play(PATH_SOUND); }
 };
 showSoundHelp();
 
