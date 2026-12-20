@@ -198,27 +198,48 @@ $('search').oninput = $('set').onchange = $('missing').onchange = render;
 const audio = new AudioContext();
 let lastAlert = '';
 
-function playChime() {
-  [660, 880, 1320].forEach((frequency, n) => {
-    const at = audio.currentTime + n * 0.14, tone = audio.createOscillator(), volume = audio.createGain();
+const CHOICE_SOUND = { type: 'sine', notes: [660, 880, 1320], step: 0.14, length: 0.5 };
+const PATH_SOUND = { type: 'triangle', notes: [392, 523, 392, 784], step: 0.2, length: 0.7 };
+let soundEnd = 0;
+
+// A sound waits for the end of the previous one, so that two sounds do not mix.
+function play({ type, notes, step, length }) {
+  const start = Math.max(audio.currentTime, soundEnd);
+  notes.forEach((frequency, n) => {
+    const at = start + n * step, tone = audio.createOscillator(), volume = audio.createGain();
+    tone.type = type;
     tone.frequency.value = frequency;
     volume.gain.setValueAtTime(0.3, at);
-    volume.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+    volume.gain.exponentialRampToValueAtTime(0.001, at + length);
     tone.connect(volume).connect(audio.destination);
     tone.start(at);
-    tone.stop(at + 0.5);
+    tone.stop(at + length);
   });
+  soundEnd = start + (notes.length - 1) * step + length;
+}
+
+const canPlay = () => $('sound').checked && audio.state === 'running';
+
+// Plays when a missing evolution comes within one item for the first time in a run.
+let knownPaths = null;
+function alertPath() {
+  if (live.status === 'busy') return;
+  if (!analysis) { knownPaths = null; return; }
+  const open = analysis.targets.filter(t => t.item.recipes.length && t.needs.length < 2 && (t.slots === 'ok' || t.slots === 'tight')).map(t => t.item);
+  const isNew = knownPaths && open.some(i => !knownPaths.has(i));
+  knownPaths = new Set([...(knownPaths || []), ...open]);
+  if (isNew && canPlay()) play(PATH_SOUND);
 }
 
 // Plays one time for each set of choices that contains something important.
 function alertChoice() {
   if (!live.screen) lastAlert = '';
-  if (!live.screen || !analysis || !$('sound').checked || audio.state !== 'running') return;
+  if (!live.screen || !analysis || !canPlay()) return;
   const { options } = analysis;
   const key = live.screen + options.map(o => o.item && `${o.item.kind}-${o.item.id}`).sort();
   if (key === lastAlert) return;
   lastAlert = key;
-  if (options.some(o => o.important)) playChime();
+  if (options.some(o => o.important)) play(CHOICE_SOUND);
 }
 
 // Browsers block sound until the player clicks or types on the page.
@@ -230,7 +251,7 @@ $('sound').checked = localStorage.getItem('sound') !== 'off';
 $('sound').onchange = async () => {
   localStorage.setItem('sound', $('sound').checked ? 'on' : 'off');
   showSoundHelp();
-  if ($('sound').checked) { await audio.resume(); playChime(); }
+  if ($('sound').checked) { await audio.resume(); play(CHOICE_SOUND); play(PATH_SOUND); }
 };
 showSoundHelp();
 
@@ -248,6 +269,7 @@ async function start() {
     await refreshLive();
     busy = false;
     alertChoice();
+    alertPath();
   };
 }
 start();
