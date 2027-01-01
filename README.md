@@ -43,11 +43,13 @@ Do this again after a game update that adds items. The tracker also works withou
   The sounds work on all pages of the tracker, also while the game hides the browser.
   Click the page one time after you open it, because browsers block sound before that. The **Sound** box turns all of them off.
   The tracker opens this page when a run starts. When the run ends, it opens **Next runs**, unless you chose a different page.
+  If **Next runs** is empty, it opens **Achievements** instead.
 - **Next runs** shows the balls that you can make now, and the missing passives for each character.
 - **Balls** and **Passives** show all recipes and their status.
 - **Enemies** shows the enemies of each level.
 - **Achievements** shows the achievements of the base game and the DLC. The nearest ones are first.
   For a level achievement, it shows the characters that did not win the level yet.
+  It leaves out The False Messiah, because the achievements need only 30 of the 31 characters. The game still counts a win with this character.
 
 ## How it decides that an entry is done
 

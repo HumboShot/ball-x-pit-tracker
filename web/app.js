@@ -88,12 +88,15 @@ function levelWins(level) {
 
 const characterNames = list => list.map(c => `<span style="white-space:nowrap">${icon(`character-${c.id}`, true)}${esc(c.name)}</span>`).join(', ');
 
+// The False Messiah. The achievements need 30 of the 31 characters, so the list never asks for this one.
+const SKIPPED_CHARACTER = 22;
+
 // Returns how far the save is, and what is still missing. Some achievements have no value in the save.
 function achievementProgress(a) {
   if (a.level !== undefined) {
     const { characters, playthrough } = levelWins(a.level), left = a.goal - characters.length;
-    const missing = data.characters.filter(c => !characters.includes(c.id));
-    const text = a.goal > 1 && left > 0 ? `Win with ${missing.length > left ? `${left} of these` : 'these'}${playthrough ? ` in New Game+ ${playthrough}` : ''}: ${characterNames(missing)}` : '';
+    const missing = data.characters.filter(c => c.id !== SKIPPED_CHARACTER && !characters.includes(c.id));
+    const text = a.goal > 1 && left > 0 ? `${missing.length > left ? `Win with ${left} of these` : 'Still to win with'}${playthrough ? ` in New Game+ ${playthrough}` : ''}: ${characterNames(missing)}` : '';
     return { n: characters.length, goal: a.goal, text };
   }
   if (a.character !== undefined) {
@@ -201,7 +204,7 @@ function bar(label, entries, done) {
 function render() {
   if (!data || !progress) return;
   analysis = live.status === 'run' ? advisor.analyse(live) : null;
-  tab ??= live.status === 'run' ? 'live' : 'runs';
+  tab ??= live.status === 'run' ? 'live' : planTab();
   $('filters').hidden = tab === 'live';
   $('list').className = tab === 'live' ? 'live' : '';
   const isDlc = e => e.dlc ?? data.levels[e.level].dlc;
@@ -233,13 +236,15 @@ async function refresh() {
   }
 }
 
-// Opens "Live run" when a run starts, and "Next runs" when it ends on the live page.
+const planTab = () => runList() ? 'runs' : 'achievements';
+
+// Opens "Live run" when a run starts, and the page for the next plan when it ends on the live page.
 let wasRun = false;
 function followRun() {
   if (live.status === 'busy') return;
   const isRun = live.status === 'run';
   if (isRun && !wasRun) { tab = 'live'; scrollTo(0, 0); }
-  if (wasRun && !isRun && tab === 'live') { tab = 'runs'; scrollTo(0, 0); }
+  if (wasRun && !isRun && tab === 'live') { tab = planTab(); scrollTo(0, 0); }
   wasRun = isRun;
 }
 
