@@ -71,6 +71,22 @@ It does not count fused balls as ingredients.
 This list shows up to 8 basic items for the current run. It includes only items that you can get with your characters, and entries that fit in your free slots.
 An item is higher in the list when it helps more missing entries, and when those entries need fewer other items.
 
+The game offers some passives only while you hold a certain other item. The game does not show these rules. They come from its code:
+
+| Passive | You must hold |
+|---|---|
+| Midnight Oil | A ball that burns, for example Burn |
+| Frozen Spike | A ball that freezes, for example Freeze |
+| Cursed Elixir | A ball that poisons, for example Poison |
+| Kiss of Death | A ball that charms, for example Charm |
+| Silver Blindfold | A ball that blinds, for example Light |
+| Voodoo Doll | A ball that curses: Phantom, Sacrifice, Incubus, Banshee, or Misfortune |
+| Traitor's Cowl | Healer's Effigy, Stone Effigy, or Archer's Effigy |
+| Artificial Heart, Ghostly Shield | One of these three effigies, Golden Bull, or Cursed Elixir |
+
+The list then shows the item that you must get first. A fused ball counts for each ball in it.
+Some characters also block certain passives. The tracker does not know these rules.
+
 ### Full slots
 
 The game offers no new balls or passives when the slots for them are full. The **Live run** page shows the used slots, and marks the missing entries that this affects:

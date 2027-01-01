@@ -42,14 +42,18 @@ function createAdvisor(items, isMissing, isUnlocked) {
     const held = [...live.balls.map(b => ({ ...b, kind: 'ball' })), ...live.passives.map(p => ({ ...p, kind: 'passive' }))]
       .map(h => ({ ...h, item: get(h.kind, h.id) })).filter(h => h.item);
     const pool = held.filter(h => !h.fused).map(h => h.item);
+    // The game offers some passives only while you hold one of certain items. A fused ball counts as each of its parts.
+    const holds = (kind, id) => held.some(h => h.kind === kind && (h.id === id || (h.fusedWith || []).includes(id)));
+    const isOffered = i => !i.offeredWith || i.offeredWith.ids.some(id => holds(i.offeredWith.kind, id));
     const goals = items.filter(i => isMissing(i) && (passives || i.kind === 'ball'))
       .map(item => ({ item, ...planFor(item, pool) }))
       .filter(t => t.needs.every(obtainable))
-      .map(t => ({ ...t, ...slotState(t) }))
+      .map(t => ({ ...t, ...slotState(t), closed: t.needs.filter(n => !isOffered(n)) }))
       .sort((a, b) => a.needs.length - b.needs.length || !a.item.recipes.length - !b.item.recipes.length);
     const targets = goals.filter(t => t.needs.length < leaves(t.item) || !t.item.recipes.length);
 
     const uses = (target, part) => needsFor(target.item, without(pool, part)).length > target.needs.length;
+    const needed = wanted();
     const isReady = t => t.item.recipes.some(recipe => {
       const rest = held.filter(h => !h.fused && h.level >= MAX_LEVEL);
       return recipe.every(id => {
@@ -60,7 +64,7 @@ function createAdvisor(items, isMissing, isUnlocked) {
 
     return {
       held: held.map(h => ({ ...h, keepFor: h.fused ? [] : targets.filter(t => t.slots !== 'missed' && uses(t, h.item)).map(t => t.item) })),
-      wanted: wanted(),
+      wanted: needed,
       targets: targets.map(t => ({ ...t, ready: isReady(t) })),
       options: rank((live.options || []).map(o => live.screen === 'fuser' ? evolution(o) : choice(o))),
     };
@@ -74,6 +78,16 @@ function createAdvisor(items, isMissing, isUnlocked) {
           const entry = found.get(item);
           entry.score += 1 / goal.needs.length;
           entry.goals.push(goal);
+          if (!isOffered(item)) entry.openers = openers(item);
+        }
+      }
+      for (const { item, score, openers: first = [] } of [...found.values()]) {
+        const usable = first.filter(i => !i.recipes.length && obtainable(i) && isOffered(i) && free[i.kind] > 0);
+        for (const opener of usable) {
+          if (!found.has(opener)) found.set(opener, { item: opener, score: 0, goals: [] });
+          const entry = found.get(opener);
+          entry.score += score / usable.length + 0.01; // a single opener must come before its item
+          entry.opens = [...(entry.opens || []), item];
         }
       }
       return [...found.values()].sort((a, b) => b.score - a.score);
@@ -106,6 +120,11 @@ function createAdvisor(items, isMissing, isUnlocked) {
           important ||= !needs.length;
           score += 100 - 20 * needs.length + Math.min(goals.length, 9);
           reasons.push(needs.length ? `Step toward ${target.name}, still needs ${names(needs)}` : `Last ingredient for ${names(goals.filter(g => !g.needs.length).map(g => g.target))}`);
+        }
+        const opens = needed.find(w => w.item === item)?.opens;
+        if (opens) {
+          score += 50;
+          reasons.push(`The game then offers ${names(opens)}`);
         }
         const lost = targets.filter(t => t.item !== item && t.item.kind === item.kind && t.peak <= free[item.kind] && planFor(t.item, [...pool, item]).peak >= free[item.kind] && t.peak);
         if (lost.length) {
@@ -162,6 +181,13 @@ function createAdvisor(items, isMissing, isUnlocked) {
     }
   }
 
+  // The items that make the game offer `item`: the basic ones if there are any, because they are the easiest to get.
+  function openers(item) {
+    if (!item.offeredWith) return [];
+    const all = item.offeredWith.ids.map(id => get(item.offeredWith.kind, id)), basic = all.filter(i => !i.recipes.length);
+    return basic.length ? basic : all;
+  }
+
   const leaves = item => item.recipes.length ? Math.min(...item.recipes.map(r => r.reduce((n, id) => n + leaves(get(item.kind, id)), 0))) : 1;
   const contains = (item, part) => item.recipes.some(r => r.some(id => get(item.kind, id) === part || contains(get(item.kind, id), part)));
   const names = list => [...new Set(list.map(i => i.name))].join(', ');
@@ -174,7 +200,7 @@ function createAdvisor(items, isMissing, isUnlocked) {
     return unique.map(o => ({ ...o, best: top > 0 && o.score === top })).sort((a, b) => b.score - a.score);
   }
 
-  return { analyse };
+  return { analyse, openers };
 }
 
 if (typeof module !== 'undefined') module.exports = { createAdvisor };

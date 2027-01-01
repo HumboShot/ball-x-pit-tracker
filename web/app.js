@@ -32,6 +32,12 @@ const itemIcon = (i, small) => icon(`${i.kind}-${i.id}`, small);
 const withIcons = list => list.map(i => `<span style="white-space:nowrap">${itemIcon(i, true)}${esc(i.name)}</span>`);
 
 const groupText = i => characterGroups(i).map(g => g.map(character).join(' or ')).join(' and ');
+function openerText(i, limit = 9) {
+  const names = advisor.openers(i).map(o => o.name);
+  return esc(names.slice(0, limit).join(' or ')) + (names.length > limit ? ` or ${names.length - limit} more` : '');
+}
+// The basic parts of an item that the game offers only while you hold a certain other item.
+const closedParts = i => i.recipes.length ? i.recipes.length === 1 ? unique(parts(i, i.recipes[0]).flatMap(closedParts)) : [] : i.offeredWith ? [i] : [];
 const recipeText = i => i.recipes.map(r => withIcons(parts(i, r)).join(' + ')).join('<span class="or">or</span>');
 
 function state(i) {
@@ -43,7 +49,7 @@ function state(i) {
 function row(i) {
   const needs = groupText(i);
   const source = i.recipes.length ? recipeText(i) : i.unlockLevel !== undefined ? `Beat ${esc(data.levels[i.unlockLevel].name)}` : 'Level-up choice';
-  return `<div class="row"><div class="name">${itemIcon(i)}${esc(i.name)}</div><div>${source}${needs ? `<div class="dim">Play ${esc(needs)}</div>` : ''}</div><div class="state">${state(i)}</div></div>`;
+  return `<div class="row"><div class="name">${itemIcon(i)}${esc(i.name)}</div><div>${source}${needs ? `<div class="dim">Play ${esc(needs)}</div>` : ''}${closedParts(i).map(p => `<div class="dim">${p === i ? 'It' : esc(p.name)} shows only while you hold ${openerText(p)}${advisor.openers(p).length < p.offeredWith.ids.length ? ', or an evolution with the same effect' : ''}</div>`).join('')}</div><div class="state">${state(i)}</div></div>`;
 }
 
 function visible(entry, done, text, dlc) {
@@ -94,7 +100,7 @@ function heldList(kind, held) {
 
 function targetCell(t) {
   const kind = t.item.kind === 'ball' ? 'balls' : 'passives', count = t.peak === 1 ? '1 slot' : `${t.peak} slots`;
-  const text = !t.item.recipes.length ? 'Level-up choice' : t.needs.length ? `Needs ${nameList(t.needs)}` : recipeText(t.item);
+  const text = !t.item.recipes.length ? 'Level-up choice' : t.needs.length ? `Needs ${nameList(t.needs)}${t.closed.map(n => `, and first ${openerText(n, 2)}`).join('')}` : recipeText(t.item);
   const side = {
     ok: t.ready ? '<span class="ready">Ready to evolve</span>' : t.needs.length ? '' : '<span class="done">Level up the ingredients</span>',
     tight: `<span class="ready">Keep ${count} free</span>`,
@@ -106,10 +112,12 @@ function targetCell(t) {
 
 const targetList = (title, list) => list.length ? `<div><h2>${title}</h2>${list.slice(0, 8).map(targetCell).join('')}${more(list, 8)}</div>` : '';
 
-function wantedCell({ item, goals }) {
+function wantedCell({ item, goals, openers, opens }) {
   const self = goals.some(g => g.item === item), others = goals.filter(g => g.item !== item);
   const last = others.some(g => g.needs.length === 1);
   const text = others.length ? `For ${shortList(others.map(g => g.item), 4)}` : '';
+  if (openers) return cell(item, `<span class="ready">First get ${openerText(item, 2)}</span>`, text || 'Level-up choice');
+  if (opens && !goals.length) return cell(item, '<span class="ready">Get this first</span>', `For ${shortList(opens, 2)}`);
   return cell(item, self ? '<span class="ready">New entry</span>' : last ? '<span class="ready">Last ingredient</span>' : '', text || 'Level-up choice');
 }
 
@@ -226,7 +234,7 @@ let knownPaths = null;
 function alertPath() {
   if (live.status === 'busy') return;
   if (!analysis) { knownPaths = null; return; }
-  const open = analysis.targets.filter(t => t.item.recipes.length && t.needs.length < 2 && (t.slots === 'ok' || t.slots === 'tight')).map(t => t.item);
+  const open = analysis.targets.filter(t => t.item.recipes.length && t.needs.length < 2 && !t.closed.length && (t.slots === 'ok' || t.slots === 'tight')).map(t => t.item);
   const isNew = knownPaths && open.some(i => !knownPaths.has(i));
   knownPaths = new Set([...(knownPaths || []), ...open]);
   if (isNew && canPlay()) play(PATH_SOUND);

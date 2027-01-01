@@ -101,10 +101,12 @@ class LiveRun:
     def held(self, entry):
         game = self.game
         combined = game.ref(entry, "CombinedHeroes")
+        fused_with = game.array(combined, "i") if combined else []
         return {
             "id": self.number(entry, "Type"),
             "level": self.number(entry, "Lvl"),
-            "fused": bool(combined and game.array(combined, "i")),
+            "fused": bool(fused_with),
+            "fusedWith": fused_with,
         }
 
     def choices(self, ui, field):
