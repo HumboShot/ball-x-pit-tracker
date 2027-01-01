@@ -1,6 +1,6 @@
 # BALL x PIT encyclopedia tracker
 
-This program shows which encyclopedia entries are still missing, and how to get them.
+This program shows which encyclopedia entries and achievements are still missing, and how to get them.
 It also reads the current run from the memory of the game, and suggests what to pick.
 It only reads. It never changes the save file or the game.
 
@@ -46,12 +46,27 @@ Do this again after a game update that adds items. The tracker also works withou
 - **Next runs** shows the balls that you can make now, and the missing passives for each character.
 - **Balls** and **Passives** show all recipes and their status.
 - **Enemies** shows the enemies of each level.
+- **Achievements** shows the achievements of the base game and the DLC. The nearest ones are first.
+  For a level achievement, it shows the characters that did not win the level yet.
 
 ## How it decides that an entry is done
 
 - A ball or passive is done when its `NumObtained` value in the save is more than 0.
 - An enemy is done when its `NumDefeated` value for that level is more than 0.
-- The Decoy enemy cannot be killed. Its count can stay at 0. Look in the game to check this entry.
+
+## How it decides that an achievement is done
+
+The tracker reads the unlocked achievements from the local files of the Steam client. It sends nothing to Steam, and it needs no login.
+If more than one Steam account played the game on this PC, it uses the account with the newest file.
+Steam does not always update this file at once. The tracker then shows **Reached in the save, not yet in Steam**.
+
+The progress comes from the save file. These rules come from the code of the game:
+
+- "Complete a level with 10 or 30 characters" counts the wins of one playthrough. New Game+ wins do not add to normal wins. The tracker uses the playthrough with the most wins.
+- "Complete every level with a character" counts the 8 base levels. A win in any playthrough counts.
+- "Risen Scholar" counts only the enemies that you defeated in the first playthrough.
+
+Some achievements show no progress, for example the blueprints and the houses, because the save does not contain the exact number.
 
 ## How it ranks the choices
 
@@ -101,10 +116,11 @@ A choice shows a warning when it takes a slot that a missing entry needs.
 ## Files
 
 - `odin_save.py` reads the save format (Odin Serializer binary).
-- `data.json` contains the recipes, characters, levels, and enemies of game version 1.308.
+- `data.json` contains the recipes, characters, levels, enemies, and achievements of game version 1.308.
 - `game_memory.py` finds objects in the game memory by class name and field name.
 - `live_run.py` reads the current run.
 - `extract_icons.py` copies the icons, frames, and fonts from the installed game to the `icons` folder.
+- `steam_achievements.py` reads the unlocked achievements from the files of the Steam client.
 - `tracker.py` is the local web server.
 - `web/` contains the page: `index.html`, `style.css`, `app.js` for the pages, and `advice.js` for the ranking.
 

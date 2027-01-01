@@ -66,7 +66,7 @@ function itemList(kind) {
 function enemyList() {
   return data.levels.map(level => {
     const shown = data.enemies.filter(e => e.level === level.id && visible(e, enemyCount(e), `${e.name} ${level.name}`, level.dlc));
-    return shown.length ? `<h2>${esc(level.name)}</h2>` + shown.map(e => `<div class="row"><div class="name">${icon(`enemy-${e.level}-${e.id}`)}${esc(e.name)}</div><div class="dim">${e.name === 'Decoy' ? 'Cannot be killed, so the save count can stay at 0' : ''}</div><div class="state">${enemyCount(e) ? `<span class="done">${enemyCount(e)} defeated</span>` : '<span class="ready">Not defeated</span>'}</div></div>`).join('') : '';
+    return shown.length ? `<h2>${esc(level.name)}</h2>` + shown.map(e => `<div class="row"><div class="name">${icon(`enemy-${e.level}-${e.id}`)}${esc(e.name)}</div><div></div><div class="state">${enemyCount(e) ? `<span class="done">${enemyCount(e)} defeated</span>` : '<span class="ready">Not defeated</span>'}</div></div>`).join('') : '';
   }).join('');
 }
 
@@ -77,6 +77,62 @@ function runList() {
   const balls = missing.filter(i => i.kind === 'ball' && !blockers(i).length);
   return (balls.length ? `<h2>Balls you can make now</h2>${balls.map(row).join('')}` : '')
     + byCharacter.map(x => `<h2>${icon(`character-${x.c.id}`)}${esc(x.c.name)}${x.open ? '' : ' <span class="dim">(not unlocked)</span>'}</h2>${x.items.map(row).join('')}`).join('');
+}
+
+// The game counts the wins of each playthrough separately, so this uses the playthrough with the most wins.
+function levelWins(level) {
+  const wins = progress.wins.map(playthrough => playthrough[level]);
+  const best = wins.reduce((a, b) => b.length > a.length ? b : a);
+  return { characters: best, playthrough: wins.indexOf(best) };
+}
+
+const characterNames = list => list.map(c => `<span style="white-space:nowrap">${icon(`character-${c.id}`, true)}${esc(c.name)}</span>`).join(', ');
+
+// Returns how far the save is, and what is still missing. Some achievements have no value in the save.
+function achievementProgress(a) {
+  if (a.level !== undefined) {
+    const { characters, playthrough } = levelWins(a.level), left = a.goal - characters.length;
+    const missing = data.characters.filter(c => !characters.includes(c.id));
+    const text = a.goal > 1 && left > 0 ? `Win with ${missing.length > left ? `${left} of these` : 'these'}${playthrough ? ` in New Game+ ${playthrough}` : ''}: ${characterNames(missing)}` : '';
+    return { n: characters.length, goal: a.goal, text };
+  }
+  if (a.character !== undefined) {
+    const levels = data.levels.filter(l => !l.dlc), missing = levels.filter(l => !progress.wins.some(p => p[l.id].includes(a.character)));
+    return { n: levels.length - missing.length, goal: levels.length, text: missing.length ? `Still to win: ${esc(missing.map(l => l.name).join(', '))}` : '' };
+  }
+  if (a.value) return { n: progress.totals[a.value], goal: a.goal, text: '' };
+  if (a.id === 'complete_dlc_encyclopedia') {
+    const items = data.items.filter(i => i.dlc), enemies = data.enemies.filter(e => data.levels[e.level].dlc);
+    const missingItems = items.filter(i => !count(i)), missingEnemies = enemies.filter(e => !progress.firstEnemies.includes(`${e.level}:${e.id}`));
+    const names = [...withIcons(missingItems), ...missingEnemies.map(e => esc(e.name))], goal = items.length + enemies.length;
+    return { n: goal - names.length, goal, text: names.length ? `Missing: ${names.slice(0, 10).join(', ')}${names.length > 10 ? ` and ${names.length - 10} more` : ''}` : '' };
+  }
+  return null;
+}
+
+function achievementIcon(a) {
+  return a.character !== undefined ? icon(`character-${a.character}`) : a.item ? icon(a.item) : '';
+}
+
+function achievementList() {
+  const unlocked = progress.unlocked;
+  const entries = data.achievements.map(a => {
+    const p = achievementProgress(a), reached = Boolean(p) && p.n >= p.goal;
+    return { a, p, reached, done: unlocked ? a.id in unlocked : reached };
+  });
+  const row = ({ a, p, reached, done }) => {
+    const state = done ? `<span class="done">${unlocked ? `Done ${new Date(unlocked[a.id] * 1000).toLocaleDateString()}` : 'Reached in the save'}</span>`
+      : reached ? '<span class="ready">Reached in the save, not yet in Steam</span>'
+      : p ? `<span class="ready">${p.n.toLocaleString()} / ${p.goal.toLocaleString()}</span>` : '<span class="dim">Not done</span>';
+    return `<div class="row"><div class="name">${achievementIcon(a)}${esc(a.name)}</div><div>${esc(a.desc)}${!done && p?.text ? `<div class="dim">${p.text}</div>` : ''}</div><div class="state">${state}</div></div>`;
+  };
+  const share = ({ p }) => p ? p.n / p.goal : 0;
+  const shown = entries.filter(e => visible(e.a, e.done, `${e.a.name} ${e.a.desc}`, e.a.dlc)).sort((x, y) => x.done - y.done || (x.done ? 0 : share(y) - share(x)));
+  const bars = [false, true].map(dlc => bar(dlc ? 'DLC achievements' : 'Base achievements', entries.filter(e => e.a.dlc === dlc), e => e.done)).join('');
+  return `<div class="pair">${bars}</div>`
+    + (unlocked ? '' : '<p class="dim">The Steam achievement files were not found. The list shows only what the save contains.</p>')
+    + (shown.some(e => e.a.goal >= 10 && e.a.level !== undefined && !e.done) ? '<p class="dim">A win with two characters counts for both of them.</p>' : '')
+    + (shown.map(row).join('') || '<p class="dim">Nothing to show. Change the filters to see more.</p>');
 }
 
 const nameList = list => withIcons(list).join(', ');
@@ -156,7 +212,7 @@ function render() {
       + bar(`${name} enemies`, pick(data.enemies), enemyCount);
   }).join('');
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
-  $('list').innerHTML = (tab === 'live' ? liveView() : tab === 'runs' ? runList() : tab === 'enemies' ? enemyList() : itemList(tab)) || '<p class="dim">Nothing to show. Change the filters to see more.</p>';
+  $('list').innerHTML = (tab === 'live' ? liveView() : tab === 'runs' ? runList() : tab === 'enemies' ? enemyList() : tab === 'achievements' ? achievementList() : itemList(tab)) || '<p class="dim">Nothing to show. Change the filters to see more.</p>';
 }
 
 async function refresh() {

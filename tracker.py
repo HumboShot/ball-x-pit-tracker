@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import odin_save
+import steam_achievements
 from live_run import LiveRun
 
 HERE = Path(__file__).resolve().parent
@@ -34,9 +35,10 @@ def rows(node):
 def read_progress(path, saved_at):
     save = odin_save.load(path)
     levels = rows(save["LvlData"])
+    playthroughs = [levels] + [rows(group) for group in rows(save["NGPlusLvlData"])]
     defeated = {}
-    for group in [levels] + [rows(group) for group in rows(save["NGPlusLvlData"])]:
-        for level in group:
+    for playthrough in playthroughs:
+        for level in playthrough:
             for enemy in rows(level["EnemyData"]):
                 key = f"{level['Type']}:{enemy['Type']}"
                 defeated[key] = defeated.get(key, 0) + enemy["NumDefeated"]
@@ -48,6 +50,13 @@ def read_progress(path, saved_at):
         "enemies": defeated,
         "characters": [c["Type"] for c in rows(save["Chars"]) if c["IsUnlocked"]],
         "levels": [level["Type"] for level in levels if level["DidComplete"]],
+        "wins": [[[char for char, best in enumerate(rows(level["BestDifficultyByChar"])) if best > 0] for level in playthrough] for playthrough in playthroughs],
+        "firstEnemies": [f"{level['Type']}:{enemy['Type']}" for level in levels for enemy in rows(level["EnemyData"]) if enemy["NumDefeated"]],
+        "totals": {
+            **dict(zip(("gold", "wheat", "wood", "stone", "crystals"), rows(save["TotalResources"]))),
+            "kills": save["NumKills"],
+            "expansions": sum(chunk["IsPurchased"] for column in rows(save["BaseChunks"]) for chunk in rows(column)) - 1,
+        },
     }
 
 
@@ -56,7 +65,7 @@ def build_handler(save_path):
 
     def progress():
         path = save_path or find_save()
-        return read_progress(path, path.stat().st_mtime)
+        return {**read_progress(path, path.stat().st_mtime), "unlocked": steam_achievements.read_unlocked()}
 
     def data():
         return {**DATA, "hasIcons": ICONS.is_dir(), "hasSkin": (ICONS / "font-cloak.ttf").is_file()}
